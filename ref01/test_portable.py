@@ -69,6 +69,69 @@ class Portable(unittest.TestCase):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError,message):
                 validate_scene(scene,n)
 
+    def test_under_type_requires_occlude_and_sized_render(self):
+        import kit
+        from ref01 import validate_scene
+        words=[{'at':2,'end':10,'text':'BAYARANNYA','rot':-7}]
+        base={'from':0,'hit':2,'to':20,'y':433,'key':'BAYARANNYA','setup':'',
+              'mode':'under','occlude':True,'words':words}
+        scene=validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],'type':[base]},40)
+        self.assertEqual(scene['type'][0]['y'],433)
+        # under blocks must carry occlude; without it the text has no speaker layer to pass behind
+        with self.assertRaisesRegex(ValueError,'occlude'):
+            validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],
+                            'type':[dict(base,occlude=False)]},40)
+        # an under block may sit below the 360..990 window that plain typography is held to
+        self.assertGreater(validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],
+                                           'type':[dict(base,y=1200)]},40)['type'][0]['y'],990)
+        for bad in ({'at':2,'end':10,'text':'','rot':0},
+                    {'at':10,'end':2,'text':'X','rot':0}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],
+                                'type':[dict(base,words=[bad])]},40)
+
+    def test_under_motion_offsets_words_to_the_beat(self):
+        import re
+        import kit
+        from ref01 import validate_scene
+        from ref01_motion import beat_motion
+        beats=[{'from':0,'to':30,'mode':'speaker'},{'from':30,'to':90,'mode':'speaker'}]
+        text=[{'from':30,'hit':36,'to':80,'y':433,'key':'BAYARANNYA','setup':'','mode':'under',
+               'occlude':True,'size':168,
+               'words':[{'at':36,'end':50,'text':'BAYARANNYA','rot':-7},
+                        {'at':52,'end':70,'text':'SIMPLE','rot':4}]}]
+        anim='\n'.join(beat_motion(validate_scene({'picture':beats,'type':text},90),1))
+        # beat-local: the first word lands 6 frames into the beat, not at frame 36 of the timeline
+        first=next(x for x in anim.splitlines() if 'tl.fromTo("#beat-2-under-w0"' in x)
+        self.assertIn('0.20000000',first)
+        self.assertIn('tl.set("#beat-2-under",{opacity:1},0)',anim)
+        self.assertIn('filter:"blur(0px)"',anim)
+
+    def test_under_type_emits_font_size_from_plan(self):
+        import re
+        import kit
+        import build_studio
+        scene={'fps':30,'frames':30,'picture':[{'from':0,'to':30,'mode':'speaker'}],
+               'type':[{'from':0,'hit':2,'to':20,'y':433,'key':'BAYARANNYA','setup':'',
+                        'mode':'under','occlude':True,'size':168,
+                        'words':[{'at':2,'end':12,'text':'BAYARANNYA','rot':-7}]}]}
+        markup=build_studio.beat_template('beat-1',scene,0)
+        # without this the word inherited Chrome's 16px default and vanished at 1080x1920
+        self.assertIn('font-size:168px',markup)
+        sizes=[int(s) for s in re.findall(r'font-size:(\d+)px',markup)]
+        self.assertIn(168,sizes)
+        self.assertTrue(all(s<=168 for s in sizes),sizes)
+
+    def test_bundled_under_example_stays_valid(self):
+        import kit
+        from ref01 import validate_scene
+        plan=json.loads((KIT/'examples/clip-ref01-under.json').read_text())
+        scene=validate_scene(plan['ref01'],120)
+        block=scene['type'][0]
+        # the example is the only in-repo reference for the under contract
+        self.assertEqual((block['mode'],block['occlude'],block['size']),('under',True,168))
+        self.assertTrue(200<=block['y']<=1500,block['y'])
+
     def test_local_intake_and_multiple_frame_accurate_cuts(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t); source=root/'input test.mp4'; job=root/'job test'

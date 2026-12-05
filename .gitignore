@@ -5,6 +5,8 @@ __pycache__/
 output/
 .cuanclip-*/
 /STATUS.md
+# Local working plan for a specific job; never publish someone's edit plan.
+/plan-hook.json
 *.mp4
 !demo/source.mp4
 !demo/after.mp4

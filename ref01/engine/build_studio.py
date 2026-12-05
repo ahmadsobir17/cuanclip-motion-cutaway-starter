@@ -23,7 +23,56 @@ def wav(path,data):
 
 def rms(a): return float(np.sqrt(np.mean(a*a))) if a.size else 0.
 
-def build(src,plan,cues,bank,dest,studio):
+
+def beat_template(sid,plan,index):
+    """Editable composition markup for one beat: cutaway props, type and its timeline."""
+    s=plan['picture'][index]; mode=s['mode']; panel=mode!='speaker'
+    body=[]; anim=beat_motion(plan,index)
+    if panel:
+        if mode=='chat':
+            props='<div id="prop-a" class="bubble primary"><b>● ● ●</b></div><div id="prop-b" class="bubble reply"><i></i><i></i><i></i></div>'
+        else:
+            props='<div id="prop-a" class="sheet older"><i></i><i></i><i></i></div><div id="prop-b" class="sheet"><i></i><i></i><i></i><i></i></div>'
+        body.append(props)
+    for c in (c for c in plan['type'] if s['from']<=c['from']<s['to'] and c.get('mode')=='under'):
+        y=c['y']*1.2; ident=f'{sid}-under'
+        # `size` comes from the plan; clamp only so the longest word still fits the 1080px stage.
+        longest=max((len(w['text']) for w in c['words']),default=1)
+        size=min(int(c.get('size') or 168),int(1040/(.58*longest)))
+        words=''.join(f'<span id="{ident}-w{i}" class="uw">{html.escape(w["text"])}</span>' for i,w in enumerate(c['words']))
+        body.append(f'<div id="{ident}" class="under" style="top:{y:.1f}px;font-size:{size}px">{words}</div>')
+    for j,c in enumerate(c for c in plan['type'] if s['from']<=c['from']<s['to'] and c.get('mode')!='under'):
+        y=c['y']*1.5; ident=f'{sid}-type-{j}'
+        key=html.escape(c['key']); setup=html.escape(c['setup']); size=min(174,1550/max(1,len(c['key'])))
+        opening=(index==0 and j==0 and c['from']==0)
+        body.append(f'<div id="{ident}" class="type" style="top:{y:.1f}px;opacity:{1 if opening else 0}"><div id="{ident}-line" class="small">{setup}</div><div id="{ident}-key" class="key" style="font-size:{size:.0f}px">{key}</div></div>')
+    bg='radial-gradient(ellipse at 43% 39%,#fce3a3 0%,#f8c675 48%,#ec9f50 100%)' if panel else 'transparent'
+    shadow="text-shadow:0 4px 6px #251811c9;" if not panel else ''
+    keycolor='#2b1811' if panel else '#ffe26e'
+    ink='#2f1b16' if panel else '#fff3db'
+    dur=(s['to']-s['from'])/FPS
+    return f'''<template><div id="{sid}" data-composition-id="{sid}" data-duration="{dur:.8f}" style="background:{bg}">{''.join(body)}</div>
+<style>
+#{sid}{{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#fff3db}}
+#{sid}{{color:{ink}}}
+#{sid} .type{{position:absolute; width:900px; left:82px; transform:translateY(-62px); text-align:center; line-height:.92;{shadow}}}
+#{sid} .small{{font:600 60px/1.12 Arial,sans-serif;margin-bottom:4px;letter-spacing:-.045em;}}
+#{sid} .key{{font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.04em;opacity:0; white-space:nowrap;color:{keycolor};}}
+#{sid} .under{{position:absolute;left:0;right:0;height:0;text-align:center;font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.03em;line-height:.86;opacity:0;color:#fff;text-shadow:0 8px 34px #000000b8,0 2px 0 #0000005c;}}
+#{sid} .uw{{position:absolute;left:0;right:0;top:0;display:block;white-space:nowrap;will-change:transform,filter,opacity;}}
+#{sid} .bubble,#{sid} .sheet{{position:absolute;opacity:0;border-radius:37px;box-shadow:0 24px 55px #9f511337;}}
+#{sid} .primary{{left:218px;top:974px;width:600px;height:350px;display:grid;place-items:center;background:#38201c;color:#ffd68d;font:bold 54px Arial;letter-spacing:13px;}}
+#{sid} .reply{{left:344px;top:1143px;width:534px;height:247px;background:#fff2cd;padding:46px;}}
+#{sid} .sheet{{left:245px;top:1040px;width:540px;height:355px;padding:50px;background:#fff3d4;border:3px solid #b2692e}}
+#{sid} .older{{left:335px;top:1000px;background:#ffd996}}
+#{sid} i{{display:block;margin-bottom:23px;height:18px;width:89%;border-radius:10px;background:#9a583a;}}
+#{sid} i:nth-child(2){{width:71%}} #{sid} i:nth-child(3){{width:82%}} #{sid} .sheet i:first-child{{width:58%;background:#352019}}
+</style><script>
+(function(){{window.__timelines = window.__timelines || {{}}; const tl=gsap.timeline({{paused:true}});\n{''.join(anim)}\ntl.set({{}},{{}},{dur:.8f});window.__timelines["{sid}"] = tl;}})();
+</script></template>'''
+
+
+def build(src,plan,cues,bank,dest,studio,subject_alpha=None):
     fps,n=plan['fps'],plan['frames']; assert fps==FPS
     seconds=n/fps; total=round(seconds*RATE)
     catalog=json.loads((bank/'catalog.json').read_text()); hits=resolve_cues(cues,catalog,n,fps)
@@ -60,52 +109,35 @@ def build(src,plan,cues,bank,dest,studio):
     (dest.parent/'mix-plan.json').write_text(json.dumps({'voice_gain':vo_gain,'sample_rate':RATE,'cues':manifest},indent=2)+'\n')
     hosts=[]
     for k,s in enumerate(plan['picture']):
-        mode=s['mode']; panel=mode!='speaker'; sid=f'beat-{k+1}'; body=[]; anim=beat_motion(plan,k); dur=(s['to']-s['from'])/fps
-        if panel:
-            if mode=='chat':
-                props='<div id="prop-a" class="bubble primary"><b>● ● ●</b></div><div id="prop-b" class="bubble reply"><i></i><i></i><i></i></div>'
-            else:
-                props='<div id="prop-a" class="sheet older"><i></i><i></i><i></i></div><div id="prop-b" class="sheet"><i></i><i></i><i></i><i></i></div>'
-            body.append(props)
-        for j,c in enumerate(c for c in plan['type'] if s['from']<=c['from']<s['to']):
-            y=c['y']*1.5; ident=f'{sid}-type-{j}'
-            key=html.escape(c['key']); setup=html.escape(c['setup']); size=min(174,1550/max(1,len(c['key'])))
-            opening=(k==0 and j==0 and c['from']==0)
-            body.append(f'<div id="{ident}" class="type" style="top:{y:.1f}px;opacity:{1 if opening else 0}"><div id="{ident}-line" class="small">{setup}</div><div id="{ident}-key" class="key" style="font-size:{size:.0f}px">{key}</div></div>')
-        bg='radial-gradient(ellipse at 43% 39%,#fce3a3 0%,#f8c675 48%,#ec9f50 100%)' if panel else 'transparent'
-        shadow="text-shadow:0 4px 6px #251811c9;" if not panel else ''
-        keycolor='#2b1811' if panel else '#ffe26e'
-        ink='#2f1b16' if panel else '#fff3db'
-        markup=f'''<template><div id="{sid}" data-composition-id="{sid}" data-duration="{dur:.8f}" style="background:{bg}">{''.join(body)}</div>
-<style>
-#{sid}{{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#fff3db}}
-#{sid}{{color:{ink}}}
-#{sid} .type{{position:absolute; width:900px; left:82px; transform:translateY(-62px); text-align:center; line-height:.92;{shadow}}}
-#{sid} .small{{font:600 60px/1.12 Arial,sans-serif;margin-bottom:4px;letter-spacing:-.045em;}}
-#{sid} .key{{font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.04em;opacity:0; white-space:nowrap;color:{keycolor};}}
-#{sid} .bubble,#{sid} .sheet{{position:absolute;opacity:0;border-radius:37px;box-shadow:0 24px 55px #9f511337;}}
-#{sid} .primary{{left:218px;top:974px;width:600px;height:350px;display:grid;place-items:center;background:#38201c;color:#ffd68d;font:bold 54px Arial;letter-spacing:13px;}}
-#{sid} .reply{{left:344px;top:1143px;width:534px;height:247px;background:#fff2cd;padding:46px;}}
-#{sid} .sheet{{left:245px;top:1040px;width:540px;height:355px;padding:50px;background:#fff3d4;border:3px solid #b2692e}}
-#{sid} .older{{left:335px;top:1000px;background:#ffd996}}
-#{sid} i{{display:block;margin-bottom:23px;height:18px;width:89%;border-radius:10px;background:#9a583a;}}
-#{sid} i:nth-child(2){{width:71%}} #{sid} i:nth-child(3){{width:82%}} #{sid} .sheet i:first-child{{width:58%;background:#352019}}
-</style><script>
-(function(){{window.__timelines = window.__timelines || {{}}; const tl=gsap.timeline({{paused:true}});\n{''.join(anim)}\ntl.set({{}},{{}},{dur:.8f});window.__timelines["{sid}"] = tl;}})();
-</script></template>'''
-        (dest/'compositions'/f'{sid}.html').write_text(markup)
+        sid=f'beat-{k+1}'
+        (dest/'compositions'/f'{sid}.html').write_text(beat_template(sid,plan,k))
+        dur=(s['to']-s['from'])/fps
         hosts.append(f'<div id="host-{sid}" class="clip" data-composition-id="{sid}" data-composition-src="compositions/{sid}.html" data-start="{s["from"]/fps:.9f}" data-duration="{dur:.9f}" data-width="1080" data-height="1920" data-track-index="3"></div>')
+    layers=[]
+    if subject_alpha is not None:
+        shutil.copyfile(subject_alpha, a/'subject-alpha.webm')
+        spans=sorted((c['from'],c['to']) for c in plan['type'] if c.get('occlude'))
+        merged=[]
+        for st0,en0 in spans:
+            if merged and st0<=merged[-1][1]:
+                merged[-1]=(merged[-1][0],max(merged[-1][1],en0))
+            else:
+                merged.append((st0,en0))
+        for n0,(st0,en0) in enumerate(merged):
+            layers.append(f'<video id="subject-{n0}" class="clip subject" src="assets/subject-alpha.webm" '
+                          f'data-start="{st0/fps:.9f}" data-duration="{(en0-st0)/fps:.9f}" '
+                          f'data-media-start="{st0/fps:.9f}" data-track-index="4" muted playsinline preload="auto"></video>')
+        print(f'occlusion: {len(merged)} span(s) {merged}')
     index=f'''<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 @font-face{{font-family:'Anton';src:url('assets/fonts/Anton-Regular.ttf') format('truetype');font-weight:400;font-display:block}}
 html,body{{margin:0}}*{{box-sizing:border-box}}#ref01{{position:relative;width:1080px;height:1920px;background:#261812;overflow:hidden;isolation:isolate}}
 #portrait{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}}
 #ref01>[data-composition-src]{{position:absolute;inset:0;z-index:2;}}
+#ref01>.subject{{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;}}
 </style></head><body><main id="ref01" data-composition-id="ref01" data-start="0" data-duration="{seconds}" data-width="1080" data-height="1920" data-fps="{fps}">
 <video id="portrait" class="clip" src="assets/portrait.mp4" data-start="0" data-duration="{seconds}" data-track-index="0" muted playsinline preload="auto"></video>
 <audio id="dialogue" class="clip" src="assets/dialogue.wav" data-start="0" data-duration="{seconds}" data-track-index="1" data-volume="1" preload="auto"></audio>
-{''.join(audio)}\n{''.join(hosts)}</main>
+{''.join(audio)}\n{''.join(layers)}\n{''.join(hosts)}</main>
 <script src="assets/gsap.min.js"></script><script>window.__timelines = window.__timelines || {{}};const tl=gsap.timeline({{paused:true}});tl.set({{}},{{}},{seconds});window.__timelines["ref01"] = tl;</script></body></html>'''
     (dest/'index.html').write_text(index)
     print(f'{dest}: {len(hosts)} beats, {len(hits)} separate SFX tracks/clips, {n} frames')
-
-

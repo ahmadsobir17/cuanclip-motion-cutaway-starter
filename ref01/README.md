@@ -21,6 +21,47 @@ mkdir -p output
 
 REF-01 menghasilkan MP4 1080×1920 @30 fps (H.264/AAC), ZIP editable OpenMotion, dan laporan verifikasi `*.studio.json`. Preview HP dan cek dialog/SFX sebelum distribusi. Gunakan `--asr --openmotion` untuk memasang transkrip lokal; jalankan `.venv/bin/python kit.py transcribe jobs/demo --language id`, lalu sesuaikan plan dengan ucapan asli. Lihat [panduan agent dan aturan plan](AGENTS.md).
 
+## Tipe `under` dan occlusion
+
+Blok `type` dengan `mode: "under"` menaruh kata besar **di belakang pembicara**: teks dirender di bawah lapisan subjek, jadi topi, bahu, atau tangan memotong huruf dan terbaca sebagai kedalaman. Fitur ini wajib berpasangan dengan `occlude: true`; validator menolaknya bila `occlude` tidak ada atau `words` kosong.
+
+Pipeline menambahkan satu tahap sebelum build: `subject_matte.py` membuat matte alpha berlatar transparan dari footage yang sudah di-cut, lalu `build_studio.py` memasukkannya sebagai `<video class="subject">` di `z-index:3`, sementara komposisi teks ada di `z-index:2`. Hasil akhirnya tetap editable — matte-nya adalah aset biasa di dalam ZIP.
+
+Bentuk plan-nya ada di `examples/clip-ref01-under.json`:
+
+```json
+{"from": 0, "to": 120, "hit": 6, "y": 433,
+ "mode": "under", "occlude": true, "size": 168, "key": "BAYARANNYA", "setup": "",
+ "words": [{"at": 6, "end": 40, "text": "BAYARANNYA", "rot": -7}]}
+```
+
+`y` untuk `under` boleh 200..1500 (blok tipografi biasa dikunci 360..990), `hit` wajib `> from`, dan tiap `words[]` butuh `at`, `end`, `text` (≤24 karakter), serta `rot`.
+
+Dua hal yang perlu diketahui sebelum memakai `under`:
+
+**Interpretasi model tidak selalu bagus.** Selfie segmenter bisa membaca bidang terang, kaca, atau pantulan sebagai bagian subjek. Pada footage dengan dinding/whiteboard glossy, matte melebar sampai tepi frame dan menelan teks. Menaikkan threshold **tidak** menyelesaikannya: pada klip uji, cakupan area teks nyaris sama di ambang 0,45 dan 0,65 (41,2% vs 40,5%). Periksa dulu matte-nya, jangan asumsikan threshold salah.
+
+**Posisi `y` harus diukur, bukan dikira.** `y` dipetakan ke `top: y*1.2 px` pada stage 1920px. Ukur visibilitas kata terhadap alpha sebelum render penuh:
+
+```sh
+# per frame: ekstrak alpha, hitung piksel opaque di band kata
+ffmpeg -v error -i subject-alpha.webm -vf "select='eq(n\,45)',alphaextract" -frames:v 1 -f rawvideo -pix_fmt gray f45.gray
+```
+
+Pilih `y` yang memberi visibilitas worst-case ≥55% agar kata tetap terbaca di layar HP sambil mempertahankan potongan badan. Di klip uji, `y=700` menyisakan ~29% (kata tidak terbaca), sedangkan `y=433` memberi ~68% dengan occlusion masih terlihat.
+
+## Batas memori saat render
+
+Matte berjalan sebagai stream (decode → segmentasi → encode) sehingga RSS tetap datar, bukan menumpuk seluruh klip di RAM. Pada mesin 7,5 GiB yang juga dipakai browser, render penuh tetap aman kalau dibatasi:
+
+```sh
+export PRODUCER_MAX_CONCURRENT_RENDERS=1 PRODUCER_LOW_MEMORY_MODE=1
+systemd-run --user --scope -p MemoryHigh=2G -p MemoryMax=2600M -p MemorySwapMax=2G \
+  .venv/bin/python kit.py render jobs/demo plan.json output/clip.mp4
+```
+
+Terukur pada 1.014 frame: matte penuh ~4 menit dengan RSS puncak ~381 MB, dan render lengkap ~13 menit dengan puncak scope ~2,0 GB. Tanpa `PRODUCER_MAX_CONCURRENT_RENDERS=1`, encoder paralel bisa menghabiskan RAM dan memicu OOM.
+
 ## Tes
 
 ```sh

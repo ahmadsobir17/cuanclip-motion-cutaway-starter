@@ -42,7 +42,12 @@ def beat_motion(scene, index):
         for selector,f,rotation in zip(('#prop-a','#prop-b'),(first,second),rotations):
             anim.append(tween(selector,f,settle,'y:54,scale:.89,rotation:0,opacity:0',
                 f'y:0,scale:1,rotation:{rotation},opacity:1,ease:"power3.out"'))
-    for j,c in enumerate(c for c in scene['type'] if start <= c['from'] < stop):
+    under=[c for c in scene['type'] if start<=c['from']<stop and c.get('mode')=='under']
+    for u in under:
+        lines=[dict(l, at=max(0,l['at']-start), end=max(0,l['end']-start),
+                    kick_at=(None if l.get('kick_at') is None else max(0,l['kick_at']-start))) for l in u['words']]
+        anim.extend(under_motion(f'{sid}-under', lines))
+    for j,c in enumerate(c for c in scene['type'] if start <= c['from'] < stop and c.get('mode')!='under'):
         rel,hit,end = (c[key]-start for key in ('from','hit','to'))
         ident=f'#{sid}-type-{j}'
         if not (index==0 and j==0 and rel==0):
@@ -55,3 +60,21 @@ def beat_motion(scene, index):
             'y:0,scale:1,clipPath:"inset(0 0 0% 0)",opacity:1,ease:"power3.out"'))
         anim.append(f'tl.set("{ident}",{{opacity:0}},{seconds(end)});')
     return anim
+
+def under_motion(key_id, lines):
+    """Per-word timeline for a behind-speaker type block."""
+    out = [f'tl.set("#{key_id}",{{opacity:1}},0);']
+    for i, ln in enumerate(lines):
+        sel = f'#{key_id}-w{i}'
+        out.append(f'tl.set("{sel}",{{opacity:1, y:"1.05em", rotate:{ln["rot"]}, scale:1.34, filter:"blur(9px)"}},{seconds(ln["at"])});')
+        out.append(tween(sel, ln['at'], ln.get('pop', 6),
+                         f'y:"1.05em",rotate:{ln["rot"]},scale:1.34,opacity:0,filter:"blur(9px)"',
+                         'y:"0em",rotate:0,scale:1,opacity:1,filter:"blur(0px)",ease:"power3.out"'))
+        if ln.get('x0'):
+            out.append(tween(sel, ln['at'], max(2, ln['end'] - ln['at']),
+                             f'x:"{ln["x0"]}px"', f'x:"{ln.get("x1", 0)}px",ease:"power2.out"'))
+        if ln.get('kick_at') is not None:
+            out.append(f'tl.to("{sel}",{{scale:1.13,duration:{seconds(3)},ease:"power2.out"}},{seconds(ln["kick_at"])});')
+            out.append(f'tl.to("{sel}",{{scale:1,duration:{seconds(4)},ease:"power1.inOut"}},{seconds(ln["kick_at"]+3)});')
+        out.append(f'tl.to("{sel}",{{opacity:0,duration:{seconds(3)},ease:"power1.in"}},{seconds(ln["end"])});')
+    return out

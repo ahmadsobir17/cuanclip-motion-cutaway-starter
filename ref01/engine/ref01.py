@@ -27,10 +27,26 @@ def validate_scene(scene, frames):
     require(cursor==frames, 'Picture must end on the last cut frame')
     cursor=0
     for c in text:
-        require(type(c) is dict and set(c)=={'from','to','hit','y','key','setup'}, 'Invalid REF-01 type fields')
+        allowed={'from','to','hit','y','key','setup','mode','words','style','occlude','size'}
+        require(type(c) is dict and set(c)<=allowed and {'from','to','hit','y','key','setup'}<=set(c),
+                'Invalid REF-01 type fields')
+        if c.get('mode')=='under':
+            words=c.get('words')
+            require(c.get('occlude') and isinstance(words,list) and 1<=len(words)<=16,
+                    'under-type needs occlude plus 1-16 word entries')
+            for w in words:
+                require(type(w) is dict and {'at','end','text','rot'}<=set(w)<= {'at','end','text','rot','x0','x1','pop','kick_at'},
+                        'Invalid under word fields')
+                require(all(type(w[k]) is int for k in ('at','end','rot')), 'word at/end/rot must be int frames')
+                require(0<=w['at']<w['end'] and isinstance(w['text'],str) and w['text'].strip()
+                        and len(w['text'])<=24, 'Invalid under word text or range')
         a,h,z,y=(c[k] for k in ('from','hit','to','y'))
-        require(all(type(v) is int for v in (a,h,z,y)) and cursor<=a<=h<z<=frames and 360<=y<=990,
-                'Invalid or overlapping typography; y must be in 360..990')
+        if c.get('mode')=='under':
+            require(all(type(v) is int for v in (a,h,z,y)) and cursor<=a<h<z<=frames and 200<=y<=1500,
+                    'Invalid under-type range; y must be in 200..1500')
+        else:
+            require(all(type(v) is int for v in (a,h,z,y)) and cursor<=a<=h<z<=frames and 360<=y<=990,
+                    'Invalid or overlapping typography; y must be in 360..990')
         require(any(b['from']<=a<z<=b['to'] for b in picture), 'Do not cross a picture boundary with a type block')
         require(z-h>=MIN_KEY,
                 f'REF-01 keyword at {h} needs {MIN_KEY} frames before {z}; extend hold or replan')
@@ -63,7 +79,17 @@ def render_ref01(plan, base, job, tmp, out):
     require(not any(os.path.lexists(p) for p in artifacts),'REF-01 output ZIP or QC file already exists')
     stage=tmp/'cut.mp4'; project=tmp/'project'; staged=tmp/'rendered.mp4'
     render(base,stage,allow_empty_transcript=True)
-    build(stage,scene,cues,BANK,project,Path(config['home']))
+    occl=None
+    if any(c.get('occlude') for c in plan['ref01']['type']):
+        occl=tmp/'subject-alpha.webm'
+        # The kit venv ships no ML deps on purpose; segmentation runs in the
+        # interpreter that has mediapipe (system python3 here).
+        import os as _os, subprocess as _sp
+        py=_os.environ.get('REF01_MATTE_PYTHON') or '/usr/bin/python3'
+        model=_os.environ.get('REF01_MATTE_MODEL') or str(ROOT/'selfie_segmenter.tflite')
+        _sp.run([py,'-B',str(ROOT/'subject_matte.py'),str(stage),str(occl),model],
+                check=True, cwd=str(ROOT))
+    build(stage,scene,cues,BANK,project,Path(config['home']),occl)
     export(project,staged,config,frames)
     # Publish only after Studio verification and local probe/decode checks pass.
     v,a=probe(staged,count=True)['streams']
