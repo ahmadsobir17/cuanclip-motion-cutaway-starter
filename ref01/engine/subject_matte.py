@@ -14,7 +14,6 @@ the clip length; buffering a whole clip cost roughly 5 GB per 34 s of portrait v
 import subprocess as sp
 import tempfile
 
-import cv2
 import numpy as np
 
 W, H = 608, 1080          # working resolution; alpha is upscaled on encode
@@ -26,6 +25,7 @@ FRAME_BYTES = H * W * 3
 
 def _clean(mask):
     """Keep only the subject: biggest component that reaches the bottom edge."""
+    import cv2  # deferred: only needed when a matte is actually built
     b = (mask > THRESH).astype(np.uint8)
     b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     n, lab, st, _ = cv2.connectedComponentsWithStats(b, 8)
@@ -41,6 +41,15 @@ def _clean(mask):
         # words stay readable. An opaque fallback would hide the whole line instead.
         return np.zeros((H, W), np.uint8)
     return ((lab == best) * 255).astype(np.uint8)
+
+
+def pack_rgba(frame_bgr, alpha):
+    """Interleave the RGBA bytes the VP9 encoder expects from a BGR frame + alpha.
+
+    ffmpeg hands us bgr24. Writing those bytes under `-pix_fmt rgba` swaps the red
+    and blue planes, which renders warm skin tones blue; convert here, once.
+    """
+    return np.dstack([frame_bgr[:, :, ::-1], alpha]).tobytes()
 
 
 def _read_frame(stream, size=FRAME_BYTES):
@@ -67,6 +76,7 @@ def _tail(handle, limit=800):
 
 def build_subject_alpha(src, dest, model_path=None, log=print):
     """Write a VP9+alpha copy of `src` where only the speaker is opaque."""
+    import cv2
     import mediapipe as mp
     from mediapipe.tasks import python as mpp
     from mediapipe.tasks.python import vision
@@ -97,14 +107,14 @@ def build_subject_alpha(src, dest, model_path=None, log=print):
             frame = _read_frame(feed)
             if frame is None:
                 break
-            img = mp.Image(image_format=mp.ImageFormat.SRGB,
-                           data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             m = seg.segment(img).confidence_masks[0].numpy_view()
             if m.ndim == 3:
                 m = m[:, :, 0]
             alpha = _clean(m)
             covered += int((alpha > 0).sum())
-            sink.write(np.dstack([frame, alpha]).tobytes())
+            sink.write(pack_rgba(frame, alpha))
             frames += 1
             if frames % 120 == 0:
                 log(f'matte: {frames} frames…')

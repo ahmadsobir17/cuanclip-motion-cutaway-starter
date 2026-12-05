@@ -122,6 +122,17 @@ class Portable(unittest.TestCase):
         self.assertIn(168,sizes)
         self.assertTrue(all(s<=168 for s in sizes),sizes)
 
+    def test_matte_frame_packing_keeps_red_and_blue_apart(self):
+        import numpy as np
+        import kit
+        import subject_matte
+        # ffmpeg delivers bgr24; feeding those bytes to a -pix_fmt rgba encoder
+        # swapped R and B and turned the speaker's face blue.
+        bgr=np.zeros((2,2,3),np.uint8); bgr[...,0]=10; bgr[...,1]=20; bgr[...,2]=30
+        alpha=np.full((2,2),255,np.uint8)
+        frame=np.frombuffer(subject_matte.pack_rgba(bgr,alpha),np.uint8).reshape(2,2,4)
+        self.assertEqual(tuple(frame[0,0]), (30,20,10,255))
+
     def test_bundled_under_example_stays_valid(self):
         import kit
         from ref01 import validate_scene
