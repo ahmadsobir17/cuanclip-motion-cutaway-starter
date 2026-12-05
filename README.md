@@ -6,6 +6,14 @@ Tempel repo + video ke Hermes, Codex, atau Claude Code. Agent menjalankan satu C
 >
 > Ini jalur produk web terpisah. Preset Starter di repo ini bukan pilihan preset di dashboard.
 
+## Before & After — Basic
+
+![Before: video landscape 16:9. After: hasil crop tengah dan punch-in dalam format vertikal 9:16.](demo/before-after.jpg)
+
+[Tonton Before · sumber 16:9](demo/source.mp4) · [Tonton After · hasil Basic 9:16](demo/after.mp4)
+
+Ini demo sintetis: `basic` mengambil bagian tengah gambar dan memperbesar framing di momen yang ditentukan. Untuk mengikuti satu wajah dan membakar subtitle, pilih `lite`.
+
 ## Prompt siap pakai (Hermes / Codex / Claude Code)
 
 Salin prompt ini. Ganti dua bagian dalam kurung siku. Kalau sudah punya salinan repo, buka agent dari folder yang berisi `pipeline.py` dan `AGENTS.md`.
@@ -33,8 +41,6 @@ Kalau belum punya video, kirim: **“Baca AGENTS.md lalu jalankan demo Basic dar
 | `basic` | MP4 9:16 dengan crop tengah, opsional punch-in bertimer. Cocok untuk demo; bukan tracking atau subtitle. |
 | `lite` | MP4 9:16 dengan reframing horizontal untuk **satu wajah** dan subtitle ucapan yang dibakar ke gambar. Cocok untuk close-up satu pembicara; tidak memilih pembicara aktif, menangani panel/diagram, atau membuat cutaway REF‑01. Jika wajah/ucapan tidak terdeteksi cukup baik, berhenti. |
 | `ref01` / `dynamic-podcast` | Bukan preset publik. CLI menolak keduanya tanpa mengganti style. Untuk alur privat, pakai renderer/pipeline privat melalui akses yang sudah disetujui. |
-
-[Contoh hasil Basic](demo/after.mp4) · [Sumber demo orisinal](demo/source.mp4)
 
 ## Jalankan dari terminal
 
