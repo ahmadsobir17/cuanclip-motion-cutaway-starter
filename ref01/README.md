@@ -37,6 +37,10 @@ Bentuk plan-nya ada di `examples/clip-ref01-under.json`:
 
 `y` untuk `under` boleh 200..1500 (blok tipografi biasa dikunci 360..990), `hit` wajib `> from`, dan tiap `words[]` butuh `at`, `end`, `text` (≤24 karakter), serta `rot`.
 
+Setiap kata masuk dengan **slam**: mulai oversize + blur, lalu mendarat dengan `expo.out` dan menyisakan tilt `rot` selama ditampilkan. `pop` mengatur panjang slam (frame), `kick_at` menambah pulsa skala satu kali, dan `x0`/`x1` menggeser kata secara horizontal.
+
+Untuk menumpuk kata menjadi satu blok, beri `dy` (satuan `em` dari `font-size` blok, rentang -6..6) alih-alih mengubah `y`: semua kata berbagi anchor yang sama lalu digeser vertikal. Nilai negatif menumpuk **ke atas**, dan itu arah yang benar — area dada pembicara paling tertutup matte, jadi tumpukan ke bawah akan menenggelamkan kata. Ukur dulu dengan alpha: pada klip uji, stage y≈530 ke bawah hanya menyisakan 45–55% visibilitas, sementara di atasnya 100%.
+
 Dua hal yang perlu diketahui sebelum memakai `under`:
 
 **Interpretasi model tidak selalu bagus.** Selfie segmenter bisa membaca bidang terang, kaca, atau pantulan sebagai bagian subjek. Pada footage dengan dinding/whiteboard glossy, matte melebar sampai tepi frame dan menelan teks. Menaikkan threshold **tidak** menyelesaikannya: pada klip uji, cakupan area teks nyaris sama di ambang 0,45 dan 0,65 (41,2% vs 40,5%). Periksa dulu matte-nya, jangan asumsikan threshold salah.

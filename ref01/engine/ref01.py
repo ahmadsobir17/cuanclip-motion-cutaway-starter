@@ -35,9 +35,12 @@ def validate_scene(scene, frames):
             require(c.get('occlude') and isinstance(words,list) and 1<=len(words)<=16,
                     'under-type needs occlude plus 1-16 word entries')
             for w in words:
-                require(type(w) is dict and {'at','end','text','rot'}<=set(w)<= {'at','end','text','rot','x0','x1','pop','kick_at'},
+                require(type(w) is dict and {'at','end','text','rot'}<=set(w)<= {'at','end','text','rot','x0','x1','pop','kick_at','dy'},
                         'Invalid under word fields')
                 require(all(type(w[k]) is int for k in ('at','end','rot')), 'word at/end/rot must be int frames')
+                # dy is ems of the block font; a 168px word needs ~2.4em to clear the line above.
+                require(type(w.get('dy',0)) in (int,float) and -6<=w.get('dy',0)<=6,
+                        'word dy must be a number in -6..6 em')
                 require(0<=w['at']<w['end'] and isinstance(w['text'],str) and w['text'].strip()
                         and len(w['text'])<=24, 'Invalid under word text or range')
         a,h,z,y=(c[k] for k in ('from','hit','to','y'))

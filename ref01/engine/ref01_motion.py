@@ -62,19 +62,30 @@ def beat_motion(scene, index):
     return anim
 
 def under_motion(key_id, lines):
-    """Per-word timeline for a behind-speaker type block."""
+    """Per-word timeline for a behind-speaker type block.
+
+    Each word slams in (drop + scale collapse + deblur) and then settles into a
+    shallow tilt it keeps until it exits, so stacked lines read as a hard-edged
+    block instead of floating single words. Words share one screen position; the
+    plan stacks them with `dy` and staggers their timing.
+    """
     out = [f'tl.set("#{key_id}",{{opacity:1}},0);']
     for i, ln in enumerate(lines):
         sel = f'#{key_id}-w{i}'
-        out.append(f'tl.set("{sel}",{{opacity:1, y:"1.05em", rotate:{ln["rot"]}, scale:1.34, filter:"blur(9px)"}},{seconds(ln["at"])});')
-        out.append(tween(sel, ln['at'], ln.get('pop', 6),
-                         f'y:"1.05em",rotate:{ln["rot"]},scale:1.34,opacity:0,filter:"blur(9px)"',
-                         'y:"0em",rotate:0,scale:1,opacity:1,filter:"blur(0px)",ease:"power3.out"'))
+        rot = ln["rot"]
+        dur = ln.get('pop', 6)
+        # Slam past the target then settle: reads as impact, not a fade.
+        out.append(f'tl.set("{sel}",{{opacity:0, y:"0.55em", rotate:{rot * 3}, scale:1.5, filter:"blur(14px)"}},{seconds(ln["at"])});')
+        out.append(tween(sel, ln['at'], dur,
+                         f'y:"0.55em",rotate:{rot * 3},scale:1.5,opacity:1,filter:"blur(14px)"',
+                         f'y:"0em",rotate:{rot},scale:.94,opacity:1,filter:"blur(0px)",ease:"expo.out"'))
+        # Overshoot back to rest keeps the landing visible after the slam.
+        out.append(f'tl.to("{sel}",{{scale:1,duration:{seconds(3)},ease:"power2.out"}},{seconds(ln["at"] + dur)});')
         if ln.get('x0'):
             out.append(tween(sel, ln['at'], max(2, ln['end'] - ln['at']),
                              f'x:"{ln["x0"]}px"', f'x:"{ln.get("x1", 0)}px",ease:"power2.out"'))
         if ln.get('kick_at') is not None:
-            out.append(f'tl.to("{sel}",{{scale:1.13,duration:{seconds(3)},ease:"power2.out"}},{seconds(ln["kick_at"])});')
+            out.append(f'tl.to("{sel}",{{scale:1.16,duration:{seconds(3)},ease:"power2.out"}},{seconds(ln["kick_at"])});')
             out.append(f'tl.to("{sel}",{{scale:1,duration:{seconds(4)},ease:"power1.inOut"}},{seconds(ln["kick_at"]+3)});')
         out.append(f'tl.to("{sel}",{{opacity:0,duration:{seconds(3)},ease:"power1.in"}},{seconds(ln["end"])});')
     return out

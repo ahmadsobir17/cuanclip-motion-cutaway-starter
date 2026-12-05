@@ -39,7 +39,9 @@ def beat_template(sid,plan,index):
         # `size` comes from the plan; clamp only so the longest word still fits the 1080px stage.
         longest=max((len(w['text']) for w in c['words']),default=1)
         size=min(int(c.get('size') or 168),int(1040/(.58*longest)))
-        words=''.join(f'<span id="{ident}-w{i}" class="uw">{html.escape(w["text"])}</span>' for i,w in enumerate(c['words']))
+        words=''.join(
+            f'<span id="{ident}-w{i}" class="uw" style="top:{float(w.get("dy",0)):.2f}em">{html.escape(w["text"])}</span>'
+            for i,w in enumerate(c['words']))
         body.append(f'<div id="{ident}" class="under" style="top:{y:.1f}px;font-size:{size}px">{words}</div>')
     for j,c in enumerate(c for c in plan['type'] if s['from']<=c['from']<s['to'] and c.get('mode')!='under'):
         y=c['y']*1.5; ident=f'{sid}-type-{j}'

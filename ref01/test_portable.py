@@ -133,6 +133,27 @@ class Portable(unittest.TestCase):
         frame=np.frombuffer(subject_matte.pack_rgba(bgr,alpha),np.uint8).reshape(2,2,4)
         self.assertEqual(tuple(frame[0,0]), (30,20,10,255))
 
+    def test_under_words_can_stack_and_slam(self):
+        import kit
+        import build_studio
+        from ref01 import validate_scene
+        from ref01_motion import beat_motion
+        # two lines share the anchor and are separated only by dy, so the block reads
+        # as stacked type instead of words replacing each other one at a time
+        text=[{'from':0,'hit':2,'to':40,'y':420,'key':'BAYARANNYA','setup':'','mode':'under',
+               'occlude':True,'size':176,
+               'words':[{'at':2,'end':20,'text':'BAYARANNYA','rot':-4,'dy':0},
+                        {'at':12,'end':40,'text':'SEPERTI','rot':3,'dy':-0.8,'pop':4}]}]
+        scene=validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],'type':text},40)
+        markup=build_studio.beat_template('beat-1',scene,0)
+        self.assertIn('top:0.00em',markup)
+        self.assertIn('top:-0.80em',markup)
+        anim='\n'.join(beat_motion(scene,0))
+        # the slam starts oversized and blurred, then lands on plan's rotation
+        self.assertIn('scale:1.5',anim)
+        self.assertIn('blur(14px)',anim)
+        self.assertIn('rotate:-12',anim)   # rot*3 overshoot for rot=-4
+
     def test_bundled_under_example_stays_valid(self):
         import kit
         from ref01 import validate_scene
