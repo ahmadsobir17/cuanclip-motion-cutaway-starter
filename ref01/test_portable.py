@@ -164,6 +164,34 @@ class Portable(unittest.TestCase):
         self.assertEqual((block['mode'],block['occlude'],block['size']),('under',True,168))
         self.assertTrue(200<=block['y']<=1500,block['y'])
 
+    def test_board_focus_example_reframes_without_retiming(self):
+        base_path = KIT/'examples/clip-ref01.json'
+        focus_path = KIT/'examples/clip-ref01-board-focus.json'
+        base, focus = (json.loads(p.read_text()) for p in (base_path, focus_path))
+
+        def source_frames(plan):
+            return [f for cut in plan['cuts'] for f in range(cut['in_frame'], cut['out_frame'])]
+
+        self.assertEqual(source_frames(focus), source_frames(base))
+        self.assertEqual([(c['in_frame'], c['out_frame'], c['crop_x']) for c in focus['cuts']],
+                         [(0, 12, .5), (12, 34, .68), (34, 120, .5)])
+        self.assertEqual(focus['ref01']['picture'], base['ref01']['picture'])
+        self.assertEqual(focus['ref01']['type'], [dict(base['ref01']['type'][0], y=445),
+                                                *base['ref01']['type'][1:]])
+        self.assertEqual(focus['sfx'], base['sfx'])
+
+        with tempfile.TemporaryDirectory() as t:
+            job = Path(t)/'job'
+            intake = cli('intake', KIT.parent/'demo/ref01-source.mp4', job)
+            self.assertEqual(intake.returncode, 0, intake.stderr)
+            for plan in (base_path, focus_path):
+                with self.subTest(plan=plan.name):
+                    check = cli('check', job, plan)
+                    self.assertEqual(check.returncode, 0, check.stderr)
+                    self.assertEqual(json.loads(check.stdout),
+                                     dict(status='plan-valid', style='ref01', fps=30,
+                                          frames=120, beats=3, keywords=3, sfx=1))
+
     def test_local_intake_and_multiple_frame_accurate_cuts(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t); source=root/'input test.mp4'; job=root/'job test'

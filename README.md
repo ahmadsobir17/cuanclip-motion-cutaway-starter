@@ -62,6 +62,8 @@ Kalau sukses, berikan path MP4, ZIP editable, status studio_verification,
 dan jumlah frame. Pisahkan verifikasi teknis dari QC visual dan uji dengar.
 ```
 
+**Lanjutkan revisi framing REF-01:** baca [handoff board focus](ref01/BOARD-FOCUS.md). Ada plan simulasi, delta revisi per frame, batas render laptop, dan cara mempertahankan AAC lama bila yang berubah hanya gambar.
+
 ## Pilih style
 
 | Style | Yang dihasilkan |
