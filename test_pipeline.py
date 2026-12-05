@@ -25,7 +25,9 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(styles['lite']['face_tracking'])
         self.assertTrue(styles['lite']['subtitles'])
         self.assertFalse(styles['basic']['subtitles'])
-        self.assertFalse(styles['ref01']['public'])
+        self.assertTrue(styles['ref01']['public'])
+        self.assertTrue(styles['ref01']['scene_plan'])
+        self.assertFalse(styles['dynamic-podcast']['public'])
 
     def test_youtube_requires_explicit_permission_before_setup(self):
         result = self.run_cli('run', 'https://youtu.be/dQw4w9WgXcQ', 'clip.mp4', '--style', 'lite', '--install')
@@ -33,10 +35,35 @@ class PipelineTest(unittest.TestCase):
         self.assertIn('--allow-download', result.stderr)
 
     def test_distinct_styles_never_silently_fall_back(self):
-        for style in ('ref01', 'dynamic-podcast'):
-            result = self.run_cli('run', ROOT / 'demo/source.mp4', 'clip.mp4', '--style', style)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn(style, result.stderr)
+        result = self.run_cli('run', ROOT / 'demo/source.mp4', 'clip.mp4', '--style', 'dynamic-podcast')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('dynamic-podcast', result.stderr)
+
+    def test_ref01_requires_a_plan_and_rejects_a_cli_range(self):
+        result = self.run_cli('run', ROOT / 'demo/source.mp4', 'clip.mp4', '--style', 'ref01')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--plan is required', result.stderr)
+        result = self.run_cli('run', ROOT / 'demo/source.mp4', 'clip.mp4', '--style', 'ref01',
+                              '--plan', ROOT / 'ref01/examples/clip-ref01.json', '--start', '0', '--end', '4')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--start/--end do not apply', result.stderr)
+
+    def test_ref01_rejects_a_plan_for_other_styles_and_missing_kit_parts(self):
+        result = self.run_cli('run', ROOT / 'demo/source.mp4', 'clip.mp4', '--style', 'basic',
+                              '--plan', ROOT / 'ref01/examples/clip-ref01.json')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--plan applies only to REF-01', result.stderr)
+        with patch.object(pipeline, 'KIT', Path(tempfile.mkdtemp())):
+            with self.assertRaisesRegex(pipeline.PipelineError, 'bundled kit is incomplete'):
+                pipeline.preflight(type('A', (), {
+                    'style': 'ref01', 'plan': ROOT / 'ref01/examples/clip-ref01.json', 'input': str(ROOT / 'demo/source.mp4'),
+                    'output': tempfile.mkdtemp() + '/x.mp4', 'start': None, 'end': None, 'punch': None,
+                    'allow_download': False})())
+
+    def test_ref01_setup_is_refused_without_install(self):
+        with patch.object(pipeline, 'ref01_python', return_value=Path(tempfile.mkdtemp()) / 'absent-python'):
+            with self.assertRaisesRegex(pipeline.PipelineError, 'rerun with --install'):
+                pipeline.ref01_prepare(False, None)
 
     def test_non_youtube_url_is_rejected_before_any_install(self):
         result = self.run_cli('run', 'https://example.invalid/watch?v=dQw4w9WgXcQ', 'clip.mp4',

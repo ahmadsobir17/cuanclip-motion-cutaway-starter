@@ -1,0 +1,7 @@
+# Full Python profile. For only the input/render path you need, run setup.py.
+# System tools/model/OpenMotion repos and fixtures: DEPENDENCIES.md.
+-r requirements/asr.txt
+-r requirements/youtube.txt
+-r requirements/drive.txt
+-r requirements/openmotion.txt
+-r requirements/preview.txt

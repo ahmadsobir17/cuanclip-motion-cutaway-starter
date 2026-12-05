@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+import html, json, shutil, subprocess as sp, wave
+from pathlib import Path
+import numpy as np
+from sfx import resolve_cues, sha
+from ref01_motion import beat_motion
+
+ROOT=Path(__file__).resolve().parent
+FPS=30
+RATE=48000
+
+
+def ff(*a):
+    return sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror',*map(str,a)])
+
+def pcm(path):
+    return np.frombuffer(ff('-i',path,'-map','0:a:0','-ar',RATE,'-ac','2','-f','f32le','-'),np.float32).reshape(-1,2)
+
+def wav(path,data):
+    with wave.open(str(path),'wb') as h:
+        h.setnchannels(2); h.setsampwidth(2); h.setframerate(RATE)
+        h.writeframes(np.round(np.clip(data,-1,32767/32768)*32768).astype('<i2').tobytes())
+
+def rms(a): return float(np.sqrt(np.mean(a*a))) if a.size else 0.
+
+def build(src,plan,cues,bank,dest,studio):
+    fps,n=plan['fps'],plan['frames']; assert fps==FPS
+    seconds=n/fps; total=round(seconds*RATE)
+    catalog=json.loads((bank/'catalog.json').read_text()); hits=resolve_cues(cues,catalog,n,fps)
+    dest.mkdir(exist_ok=False); a=dest/'assets'; a.mkdir(); (dest/'compositions').mkdir()
+    shutil.copyfile(studio/'node_modules/gsap/dist/gsap.min.js',a/'gsap.min.js')
+    (a/'fonts').mkdir()
+    for name in ('Anton-Regular.ttf','OFL.txt'):
+        shutil.copyfile(ROOT/'fonts'/name,a/'fonts'/name)
+    # Uncaptioned portrait layer; all typography and cutaways are native editable HTML below.
+    ff('-i',src,'-map','0:v:0','-an','-c:v','copy','-movflags','+faststart',a/'portrait.mp4')
+    vo=pcm(src); assert abs(len(vo)-total)<=1024,(len(vo),total)
+    vo=np.pad(vo[:total],((0,max(0,total-len(vo))),(0,0)))
+    vo_gain=min(1.,.76/max(float(np.max(np.abs(vo))),1e-6)); vo*=vo_gain
+    wav(a/'dialogue.wav',vo)
+    manifest=[]; mix=vo.copy(); audio=[]
+    for i,c in enumerate(hits):
+        f=(bank/c['asset']['path']).resolve()
+        if not f.is_relative_to(bank.resolve()) or sha(f)!=c['asset']['sha256']:
+            raise ValueError(f'Invalid SFX digest: {c["id"]}')
+        data=pcm(f); p=np.max(np.abs(data),axis=1); assert p.max()>1e-4
+        sig=np.flatnonzero(p>=p.max()*.06); start=max(0,int(sig[0])-240)
+        data=data[start:start+round(RATE*c['max_ms']/1000)].copy(); assert len(data)>=120
+        q=min(144,len(data)//4); tail=min(480,len(data)//4)
+        data[:q]*=np.linspace(0,1,q)[:,None]; data[-tail:]*=np.linspace(1,0,tail)[:,None]
+        when=round(c['at']*RATE); voice_window=vo[max(0,when-9600):min(total,when+max(len(data),9600))]; ref=max(.026,rms(voice_window))
+        target=ref*10**(c['gain_db']/20)
+        data*=min(target/max(rms(data),1e-7),.26/max(float(np.abs(data).max()),1e-6))
+        mix[when:when+len(data)]+=data
+        name=f'sfx-{i+1:02}.wav'; wav(a/name,data); dur=len(data)/RATE
+        manifest.append({'file':name,'offset_samples':when,'duration_s':dur,'gain_relative_db':20*np.log10(rms(data)/ref),
+                         'frame':c['frame'],'id':c['id'],'sha256':c['asset']['sha256'],'license':'CC0-1.0'})
+        audio.append(f'<audio id="sfx-{i+1}" class="clip" src="assets/{name}" data-start="{c["at"]:.9f}" data-duration="{dur:.9f}" data-track-index="2" data-volume="1" preload="auto"></audio>')
+    assert np.abs(mix).max()<.91
+    (dest.parent/'mix-plan.json').write_text(json.dumps({'voice_gain':vo_gain,'sample_rate':RATE,'cues':manifest},indent=2)+'\n')
+    hosts=[]
+    for k,s in enumerate(plan['picture']):
+        mode=s['mode']; panel=mode!='speaker'; sid=f'beat-{k+1}'; body=[]; anim=beat_motion(plan,k); dur=(s['to']-s['from'])/fps
+        if panel:
+            if mode=='chat':
+                props='<div id="prop-a" class="bubble primary"><b>● ● ●</b></div><div id="prop-b" class="bubble reply"><i></i><i></i><i></i></div>'
+            else:
+                props='<div id="prop-a" class="sheet older"><i></i><i></i><i></i></div><div id="prop-b" class="sheet"><i></i><i></i><i></i><i></i></div>'
+            body.append(props)
+        for j,c in enumerate(c for c in plan['type'] if s['from']<=c['from']<s['to']):
+            y=c['y']*1.5; ident=f'{sid}-type-{j}'
+            key=html.escape(c['key']); setup=html.escape(c['setup']); size=min(174,1550/max(1,len(c['key'])))
+            opening=(k==0 and j==0 and c['from']==0)
+            body.append(f'<div id="{ident}" class="type" style="top:{y:.1f}px;opacity:{1 if opening else 0}"><div id="{ident}-line" class="small">{setup}</div><div id="{ident}-key" class="key" style="font-size:{size:.0f}px">{key}</div></div>')
+        bg='radial-gradient(ellipse at 43% 39%,#fce3a3 0%,#f8c675 48%,#ec9f50 100%)' if panel else 'transparent'
+        shadow="text-shadow:0 4px 6px #251811c9;" if not panel else ''
+        keycolor='#2b1811' if panel else '#ffe26e'
+        ink='#2f1b16' if panel else '#fff3db'
+        markup=f'''<template><div id="{sid}" data-composition-id="{sid}" data-duration="{dur:.8f}" style="background:{bg}">{''.join(body)}</div>
+<style>
+#{sid}{{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#fff3db}}
+#{sid}{{color:{ink}}}
+#{sid} .type{{position:absolute; width:900px; left:82px; transform:translateY(-62px); text-align:center; line-height:.92;{shadow}}}
+#{sid} .small{{font:600 60px/1.12 Arial,sans-serif;margin-bottom:4px;letter-spacing:-.045em;}}
+#{sid} .key{{font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.04em;opacity:0; white-space:nowrap;color:{keycolor};}}
+#{sid} .bubble,#{sid} .sheet{{position:absolute;opacity:0;border-radius:37px;box-shadow:0 24px 55px #9f511337;}}
+#{sid} .primary{{left:218px;top:974px;width:600px;height:350px;display:grid;place-items:center;background:#38201c;color:#ffd68d;font:bold 54px Arial;letter-spacing:13px;}}
+#{sid} .reply{{left:344px;top:1143px;width:534px;height:247px;background:#fff2cd;padding:46px;}}
+#{sid} .sheet{{left:245px;top:1040px;width:540px;height:355px;padding:50px;background:#fff3d4;border:3px solid #b2692e}}
+#{sid} .older{{left:335px;top:1000px;background:#ffd996}}
+#{sid} i{{display:block;margin-bottom:23px;height:18px;width:89%;border-radius:10px;background:#9a583a;}}
+#{sid} i:nth-child(2){{width:71%}} #{sid} i:nth-child(3){{width:82%}} #{sid} .sheet i:first-child{{width:58%;background:#352019}}
+</style><script>
+(function(){{window.__timelines = window.__timelines || {{}}; const tl=gsap.timeline({{paused:true}});\n{''.join(anim)}\ntl.set({{}},{{}},{dur:.8f});window.__timelines["{sid}"] = tl;}})();
+</script></template>'''
+        (dest/'compositions'/f'{sid}.html').write_text(markup)
+        hosts.append(f'<div id="host-{sid}" class="clip" data-composition-id="{sid}" data-composition-src="compositions/{sid}.html" data-start="{s["from"]/fps:.9f}" data-duration="{dur:.9f}" data-width="1080" data-height="1920" data-track-index="3"></div>')
+    index=f'''<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+@font-face{{font-family:'Anton';src:url('assets/fonts/Anton-Regular.ttf') format('truetype');font-weight:400;font-display:block}}
+html,body{{margin:0}}*{{box-sizing:border-box}}#ref01{{position:relative;width:1080px;height:1920px;background:#261812;overflow:hidden;isolation:isolate}}
+#portrait{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}}
+#ref01>[data-composition-src]{{position:absolute;inset:0;z-index:2;}}
+</style></head><body><main id="ref01" data-composition-id="ref01" data-start="0" data-duration="{seconds}" data-width="1080" data-height="1920" data-fps="{fps}">
+<video id="portrait" class="clip" src="assets/portrait.mp4" data-start="0" data-duration="{seconds}" data-track-index="0" muted playsinline preload="auto"></video>
+<audio id="dialogue" class="clip" src="assets/dialogue.wav" data-start="0" data-duration="{seconds}" data-track-index="1" data-volume="1" preload="auto"></audio>
+{''.join(audio)}\n{''.join(hosts)}</main>
+<script src="assets/gsap.min.js"></script><script>window.__timelines = window.__timelines || {{}};const tl=gsap.timeline({{paused:true}});tl.set({{}},{{}},{seconds});window.__timelines["ref01"] = tl;</script></body></html>'''
+    (dest/'index.html').write_text(index)
+    print(f'{dest}: {len(hosts)} beats, {len(hits)} separate SFX tracks/clips, {n} frames')
+
+

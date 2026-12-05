@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "style": "clean",
+  "captions": false,
+  "cuts": [{"in_frame": 0, "out_frame": 120, "crop_x": 0.5}]
+}

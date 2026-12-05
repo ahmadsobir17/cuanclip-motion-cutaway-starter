@@ -8,3 +8,5 @@ output/
 *.mp4
 !demo/source.mp4
 !demo/after.mp4
+!demo/ref01-source.mp4
+!demo/ref01-after.mp4
