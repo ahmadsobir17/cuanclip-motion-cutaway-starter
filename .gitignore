@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+output/
+.cuanclip-*/
+/STATUS.md
+*.mp4
+!demo/source.mp4
+!demo/after.mp4
