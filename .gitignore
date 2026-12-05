@@ -1,5 +1,7 @@
 __pycache__/
 .venv/
+.starter-venv/
+.starter-*/
 output/
 .cuanclip-*/
 /STATUS.md

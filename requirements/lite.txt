@@ -1,0 +1,3 @@
+faster-whisper==1.2.1
+# The 4.x wheel includes the frontal face cascade used by tracking.py.
+opencv-python-headless==4.13.0.92
