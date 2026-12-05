@@ -46,6 +46,22 @@ dan hasil tracking serta cek decode dari JSON CLI.
 
 Kalau belum punya video, kirim: **“Baca AGENTS.md lalu jalankan demo Basic dari README.”** Link repositori saja tidak menjalankan kode. Agent perlu terminal, akses file/video di mesin itu, dan izin jaringan bila clone, instalasi, atau download diperlukan.
 
+Untuk REF-01, pakai prompt ini. Sebutkan potongan dan kata kunci yang mau ditonjolkan, karena REF-01 tidak menebak beat sendiri:
+
+```text
+Pakai https://github.com/ahmadsobir17/cuanclip-motion-cutaway-starter.git
+Video: [PATH_MP4_ATAU_LINK_YOUTUBE] — saya punya izin mengolahnya.
+Style: ref01. Salin contoh plan ref01/examples/clip-ref01.json, lalu ganti
+teks dan beat-nya dengan dialog asli di rentang [DETIK_AWAL–DETIK_AKHIR].
+Pakai salinan di folder kerja kalau sudah ada pipeline.py; kalau belum, clone repo.
+Mulai dari root, baca AGENTS.md dan ref01/AGENTS.md.
+Eksekusi pipeline.py run --style ref01 --plan <plan-baru> sampai keluar MP4;
+jangan cuma kasih perintah. Saya izinkan --install untuk dependency lokal.
+Jangan ganti style, jangan pakai FFmpeg manual, jangan upload media.
+Kalau sukses, berikan path MP4, ZIP editable, status studio_verification,
+dan jumlah frame. Pisahkan verifikasi teknis dari QC visual dan uji dengar.
+```
+
 ## Pilih style
 
 | Style | Yang dihasilkan |
