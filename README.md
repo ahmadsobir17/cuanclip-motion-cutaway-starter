@@ -39,10 +39,24 @@ ke file baru di output/. Jangan unggah video atau ganti preset. Kalau gagal,
 sebutkan tahapnya. Kalau berhasil, berikan path MP4 dan hasil full_decode.
 ```
 
+## Tiga style motion
+
+| Style | Pilih kalau… |
+| --- | --- |
+| **REF-01 · Tipografi + cutaway** | Kata kunci, percakapan, atau bukti tertulis perlu jadi fokus. |
+| **REF-02 · Editorial + bukti** | Caption serif per frasa dengan satu kata kunci berpendar; panel putih bukti, grafik, atau angka muncul saat pembicara menyebutnya. |
+| **REF-03 · Caption tebal + kartu** | Caption uppercase tebal per kata; kartu checklist, skor, atau angka terbangun di atas pembicara, dengan CTA tetap. |
+
+Ketiga style bisa memakai **hook pembuka** 0,5 detik pertama (`glow-word`, `stack`, `question`, `number`). Agent memilih template dan isinya dari ucapan klip.
+
+![Tiga hasil render dari satu sumber sintetis: REF-01, REF-02, dan REF-03.](demo/motion-styles.gif)
+
+Ketiganya membuat klip After-only 1080×1920, tanpa split Before/After. GIF ini hanya preview. Tiap style memakai plan JSON tersendiri dan runtime OpenMotion lokal yang sama. [Coba tiga preset dengan sumber yang sama →](GUIDE.md#tiga-style-motion)
+
 ## Setelah demo pertama
 
 - **Lite**: mengikuti satu wajah dan menambahkan subtitle ucapan. Perlu setup lokal tambahan.
-- **REF-01**: tipografi per beat dan cutaway `chat`/`paper`, dengan plan eksplisit dan runtime OpenMotion terpisah.
+
 - Lihat [panduan lanjutan](GUIDE.md) untuk setup, input YouTube berizin, tes, dan batas tiap preset. Paket Starter ini bukan workflow shortlist otomatis atau REF-01 Showcase.
 
 Kode tersedia untuk ditinjau dan dicoba sesuai petunjuk repo; **bukan rilis open-source**. Lihat [catatan aset pihak ketiga](THIRD_PARTY_NOTICES.md).

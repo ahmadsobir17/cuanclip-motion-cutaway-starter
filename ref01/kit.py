@@ -146,17 +146,29 @@ def normalized(job):
 def render_job(job, recipe, out=None):
     source = normalized(job)
     plan = read_json(recipe)
-    fields(plan, {'schema','style','cuts','captions','images','hook','ref01','sfx'}, 'clip')
+    scenes = {'ref01','ref02','ref03'}
+    fields(plan, {'schema','style','cuts','captions','images','hook','sfx'} | scenes, 'clip')
     require(type(plan.get('schema')) is int and plan['schema']==1,'clip schema must be 1')
-    require('style' in plan, 'Explicit style required: clean or ref01')
+    require('style' in plan, 'Explicit style required: clean, ref01, ref02 or ref03')
     style = plan['style']; captions = plan.get('captions',False)
-    require(style in ('clean','ref01'), 'Supported render styles: clean, ref01')
+    require(isinstance(style, str) and style in scenes | {'clean'}, 'Supported render styles: clean, ref01, ref02, ref03')
     require(type(captions) is bool, 'captions: expected true or false')
 
     require(style!='ref01' or 'ref01' in plan, 'Explicit REF-01 scene required: provide ref01.picture and ref01.type')
+    require(style=='clean' or scenes & plan.keys()=={style}, f'Provide only the scene matching {style}')
+    if style in ('ref02','ref03'):
+        require(not captions and 'images' not in plan, f'{style}: write phrase captions in {style}.captions; transcript captions and clean images are not supported')
     require(not captions or (job/'transcript.json').is_file(), 'Run kit.py transcribe first when captions=true')
-    require(style!='ref01' or (not plan.get('images') and not plan.get('hook')), 'For REF-01 use its native picture/type blocks, not clean images/hook')
-    require(style!='clean' or not ({'ref01','sfx'} & plan.keys()), 'REF-01 scene/SFX options require style=ref01')
+    require(style!='ref01' or not plan.get('images'), 'For REF-01 use its native picture/type blocks, not clean images')
+    require(style=='clean' or 'hook' not in plan or type(plan['hook']) is dict, 'Motion styles take hook as an object: {"template": ..., "from": ..., "to": ...}')
+    require(style!='clean' or type(plan.get('hook','')) is str, 'clean takes hook as plain text')
+    require(style!='clean' or not ((scenes | {'sfx'}) & plan.keys()), 'Motion scene/SFX options require a motion style')
+    if style in ('ref02','ref03'):
+        # Insert images are the user's own files, resolved next to the plan like clean images.
+        from motion_layers import image_paths  # pyright: ignore[reportMissingImports]
+        for holder,key in image_paths(plan):
+            if isinstance(holder[key],str):
+                holder[key]=str((recipe.parent/holder[key]).resolve(strict=True))
     if out is not None:
         require(not os.path.lexists(out), f'Output already exists: {out}')
         require(out.suffix.lower()=='.mp4', 'Output must have extension .mp4')
@@ -171,13 +183,18 @@ def render_job(job, recipe, out=None):
             fields(im,{'path','start_frame','end_frame','rights','motion'},'image')
             images.append(dict(im,path=str((recipe.parent/im['path']).resolve(strict=True))))
         base_plan = tmp/'render.json'
-        save(base_plan,dict(schema=1,source=str(source),transcript=str(transcript),cuts=plan['cuts'],images=images,hook=plan.get('hook','')))
+        clean_hook = plan.get('hook','') if style=='clean' else ''
+        save(base_plan,dict(schema=1,source=str(source),transcript=str(transcript),cuts=plan['cuts'],images=images,hook=clean_hook))
         if out is None:
             summary={'status':'plan-valid','style':style,'fps':30,'frames':0}
-            if style=='ref01':
+            if style in scenes:
                 from ref01 import prepare_ref01
                 scene,cues=prepare_ref01(plan,base_plan,job)
                 summary.update(frames=scene['frames'],beats=len(scene['picture']),keywords=len(scene['type']),sfx=len(cues))
+                # New keys only when used, so existing REF-01 tooling sees the same summary.
+                summary.update({k:v for k,v in (('captions',len(scene.get('captions') or [])),
+                                                 ('inserts',len(scene.get('inserts') or [])),
+                                                 ('hook',(scene.get('hook') or {}).get('template'))) if v})
             else:
                 summary['frames']=plan_for(base_plan,allow_empty_transcript=not captions)[-1]
             print(json.dumps(summary))

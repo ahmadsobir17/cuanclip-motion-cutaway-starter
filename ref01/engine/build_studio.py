@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from sfx import resolve_cues, sha
 from ref01_motion import beat_blocks, beat_icons, beat_motion
+from motion_layers import FONT_FACES, write_layers
 
 ROOT=Path(__file__).resolve().parent
 FPS=30
@@ -108,7 +109,8 @@ def build(src,plan,cues,bank,dest,studio,subject_alpha=None):
     dest.mkdir(exist_ok=False); a=dest/'assets'; a.mkdir(); (dest/'compositions').mkdir()
     shutil.copyfile(studio/'node_modules/gsap/dist/gsap.min.js',a/'gsap.min.js')
     (a/'fonts').mkdir()
-    for name in ('Anton-Regular.ttf','OFL.txt'):
+    for name in ('Anton-Regular.ttf','OFL.txt','InstrumentSerif-Regular.ttf','InstrumentSerif-Italic.ttf',
+                 'OFL-InstrumentSerif.txt','ArchivoBlack-Regular.ttf','OFL-ArchivoBlack.txt','Inter-VF.ttf','OFL-Inter.txt'):
         shutil.copyfile(ROOT/'fonts'/name,a/'fonts'/name)
     # Uncaptioned portrait layer; all typography and cutaways are native editable HTML below.
     ff('-i',src,'-map','0:v:0','-an','-c:v','copy','-movflags','+faststart',a/'portrait.mp4')
@@ -137,11 +139,13 @@ def build(src,plan,cues,bank,dest,studio,subject_alpha=None):
     assert np.abs(mix).max()<.91
     (dest.parent/'mix-plan.json').write_text(json.dumps({'voice_gain':vo_gain,'sample_rate':RATE,'cues':manifest},indent=2)+'\n')
     hosts=[]
+    preset=plan.get('preset','ref01')
     for k,s in enumerate(plan['picture']):
         sid=f'beat-{k+1}'
-        (dest/'compositions'/f'{sid}.html').write_text(beat_template(sid,plan,k))
+        (dest/'compositions'/f'{sid}.html').write_text(beat_template(sid,plan,k),encoding='utf-8')
         dur=(s['to']-s['from'])/fps
         hosts.append(f'<div id="host-{sid}" class="clip" data-composition-id="{sid}" data-composition-src="compositions/{sid}.html" data-start="{s["from"]/fps:.9f}" data-duration="{dur:.9f}" data-width="1080" data-height="1920" data-track-index="3"></div>')
+    hosts+=write_layers(dest,plan,seconds)
     layers=[]
     if subject_alpha is not None:
         shutil.copyfile(subject_alpha, a/'subject-alpha.webm')
@@ -159,14 +163,17 @@ def build(src,plan,cues,bank,dest,studio,subject_alpha=None):
         print(f'occlusion: {len(merged)} span(s) {merged}')
     index=f'''<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 @font-face{{font-family:'Anton';src:url('assets/fonts/Anton-Regular.ttf') format('truetype');font-weight:400;font-display:block}}
-html,body{{margin:0}}*{{box-sizing:border-box}}#ref01{{position:relative;width:1080px;height:1920px;background:#261812;overflow:hidden;isolation:isolate}}
+{FONT_FACES}
+html,body{{margin:0}}*{{box-sizing:border-box}}#{preset}{{position:relative;width:1080px;height:1920px;background:#261812;overflow:hidden;isolation:isolate}}
 #portrait{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}}
-#ref01>[data-composition-src]{{position:absolute;inset:0;z-index:2;}}
-#ref01>.subject{{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;}}
-</style></head><body><main id="ref01" data-composition-id="ref01" data-start="0" data-duration="{seconds}" data-width="1080" data-height="1920" data-fps="{fps}">
+#{preset}>[data-composition-src]{{position:absolute;inset:0;z-index:2;}}
+#{preset}>.subject{{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;}}
+#{preset}>#host-phrases{{z-index:4;pointer-events:none}}
+#{preset}>#host-hook{{z-index:5;pointer-events:none}}
+</style></head><body><main id="{preset}" data-composition-id="{preset}" data-start="0" data-duration="{seconds}" data-width="1080" data-height="1920" data-fps="{fps}">
 <video id="portrait" class="clip" src="assets/portrait.mp4" data-start="0" data-duration="{seconds}" data-track-index="0" muted playsinline preload="auto"></video>
 <audio id="dialogue" class="clip" src="assets/dialogue.wav" data-start="0" data-duration="{seconds}" data-track-index="1" data-volume="1" preload="auto"></audio>
 {''.join(audio)}\n{''.join(layers)}\n{''.join(hosts)}</main>
-<script src="assets/gsap.min.js"></script><script>window.__timelines = window.__timelines || {{}};const tl=gsap.timeline({{paused:true}});tl.set({{}},{{}},{seconds});window.__timelines["ref01"] = tl;</script></body></html>'''
+<script src="assets/gsap.min.js"></script><script>window.__timelines = window.__timelines || {{}};const tl=gsap.timeline({{paused:true}});tl.set({{}},{{}},{seconds});window.__timelines["{preset}"] = tl;</script></body></html>'''
     (dest/'index.html').write_text(index)
     print(f'{dest}: {len(hosts)} beats, {len(hits)} separate SFX tracks/clips, {n} frames')

@@ -88,7 +88,17 @@ def prepare_ref01(plan, base, job):
     if plan.get('captions'):
         tr=read_json(job/'transcript.json')
         require(Path(tr['source']).resolve()==source and tr['fingerprint']==before,'Transcript does not match video')
-    scene=validate_scene(plan['ref01'],frames)
+    style=plan['style']
+    from motion_layers import validate_hook, validate_motion_scene
+    hook=validate_hook(plan['hook'],frames) if 'hook' in plan else None
+    if style=='ref01':
+        scene=validate_scene(plan[style],frames)
+        if hook:
+            require(not any(c['from']<hook['end'] and hook['frm']<c['to'] for c in scene['type']),
+                    'REF-01 type blocks must start after the hook window')
+        scene['hook']=hook
+    else:
+        scene=validate_motion_scene(style,plan[style],frames,hook)
     cues=plan.get('sfx',[])
     resolve_cues(cues,read_json(BANK/'catalog.json'),frames,30)
     return scene,cues
@@ -107,7 +117,7 @@ def render_ref01(plan, base, job, tmp, out):
     stage=tmp/'cut.mp4'; project=tmp/'project'; staged=tmp/'rendered.mp4'
     render(base,stage,allow_empty_transcript=True)
     occl=None
-    if any(c.get('occlude') for c in plan['ref01']['type']):
+    if any(c.get('occlude') for c in scene['type']):
         occl=tmp/'subject-alpha.webm'
         # The kit venv ships no ML deps on purpose; segmentation runs in the
         # interpreter that has mediapipe (system python3 here).

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "style": "ref03",
+  "cuts": [{"in_frame": 0, "out_frame": 120, "crop_x": 0.5}],
+  "captions": false,
+  "hook": {"template": "stack", "from": 0, "to": 34, "lines": ["90% orang", "salah pasang", "target"], "highlight": 2},
+  "ref03": {
+    "captions": [
+      {"from": 34, "to": 50, "text": "sabar itu kuncinya", "emph": "kuncinya"},
+      {"from": 104, "to": 120, "text": "pasang target nyata", "emph": "nyata"}
+    ],
+    "inserts": [
+      {"from": 50, "to": 104, "kind": "checklist", "title": "Yang harus kamu tetapkan", "items": ["ekspektasi realistis", "target yang jelas"]}
+    ],
+    "cta": "DM NOW"
+  },
+  "sfx": []
+}

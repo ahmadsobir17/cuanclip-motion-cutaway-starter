@@ -11,3 +11,7 @@ python3 pipeline.py run demo/source.mp4 output/demo.mp4 --style basic --start 0.
 ```
 
 Hasil yang diharapkan: H.264, 720×1280, 30 fps, 150 frame, tanpa audio untuk fixture ini. Byte hasil dapat berbeda antarversi encoder. Jika animasi dimatikan, lihat [perbandingan gambar diam](before-after.jpg).
+
+## Perbandingan tiga style motion
+
+`motion-styles.gif` menata tiga hasil CLI berdampingan: `ref01` dengan plan `clip-ref01-hook.json`, serta `ref02` dan `ref03` dengan plan contohnya,, dari frame sumber 0–119 di `ref01-source.mp4`. Ketiga MP4 asli berdurasi 4 detik dan berformat 1080×1920 @30 fps. GIF diperkecil dan disampel pada 10 fps, tanpa suara, hanya untuk navigasi README. Ia tidak menyertakan footage asli referensi, klaim data produk, atau audio pihak ketiga dari referensi. [Perintah render ketiganya](../GUIDE.md#tiga-style-motion).

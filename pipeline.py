@@ -19,6 +19,8 @@ STYLES = {
     'basic': {'public': True, 'face_tracking': False, 'subtitles': False, 'punch': True},
     'lite': {'public': True, 'face_tracking': True, 'subtitles': True, 'punch': False},
     'ref01': {'public': True, 'face_tracking': False, 'subtitles': True, 'punch': False, 'scene_plan': True},
+    'ref02': {'public': True, 'face_tracking': False, 'subtitles': False, 'punch': False, 'scene_plan': True},
+    'ref03': {'public': True, 'face_tracking': False, 'subtitles': False, 'punch': False, 'scene_plan': True},
     'dynamic-podcast': {'public': False, 'face_tracking': True, 'subtitles': True, 'punch': False},
 }
 
@@ -144,18 +146,18 @@ def ref01_prepare(install, reuse_studio):
     return python
 
 
-def ref01_render(source, mp4, tmp, plan, install, reuse_studio):
-    """Run the bundled REF-01 kit unchanged: intake → check → render."""
+def motion_render(source, mp4, tmp, plan, install, reuse_studio, style):
+    """Run the bundled Studio kit: intake → check → render."""
     python = ref01_prepare(install, reuse_studio)
     job = tmp / 'job'
-    execute('REF-01 intake', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'intake', str(source), str(job)], timeout=180)
-    execute('REF-01 check plan', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'check', str(job), str(plan)], timeout=120)
-    staged = mp4.with_name('ref01-staged.mp4')
-    execute('REF-01 render', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'render', str(job), str(plan), str(staged)], timeout=1800)
+    execute(f'{style} intake', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'intake', str(source), str(job)], timeout=180)
+    execute(f'{style} check plan', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'check', str(job), str(plan)], timeout=120)
+    staged = mp4.with_name('motion-staged.mp4')
+    execute(f'{style} render', [str(python), '-E', '-s', '-B', str(KIT / 'kit.py'), 'render', str(job), str(plan), str(staged)], timeout=1800)
     for suffix in ('.mp4', '.zip', '.studio.json'):
         artifact = staged.with_suffix(suffix)
         if not artifact.is_file():
-            raise PipelineError(f'REF-01 render: expected artifact missing ({artifact.name})')
+            raise PipelineError(f'{style} render: expected artifact missing ({artifact.name})')
     qc = json.loads(staged.with_suffix('.studio.json').read_text(encoding='utf-8'))
     return staged, qc
 
@@ -203,17 +205,25 @@ def preflight(args):
             and 0 <= args.start < args.end and 1/30 <= args.end-args.start <= 60):
         raise PipelineError('Cut: require a nonnegative range between one frame and 60 seconds')
     if STYLES[args.style].get('scene_plan'):
-        # REF-01 takes its range from the plan's source-frame cuts, so a CLI range
+        # Motion takes its range from the plan's source-frame cuts, so a CLI range
         # that silently rebased the plan would change what the plan describes.
         if args.start is not None:
-            raise PipelineError('REF-01: set the range with frames in --plan cuts; --start/--end do not apply')
+            raise PipelineError(f'{args.style}: set the range with frames in --plan cuts; --start/--end do not apply')
         if args.plan is None:
-            raise PipelineError('REF-01: --plan is required; it carries the explicit picture and type scene')
+            raise PipelineError(f'{args.style}: --plan is required; it carries the explicit scene')
         plan = Path(os.path.abspath(Path(args.plan).expanduser()))
         if plan.suffix.lower() != '.json' or not plan.is_file():
-            raise PipelineError('REF-01: --plan must be an existing JSON plan file')
+            raise PipelineError(f'{args.style}: --plan must be an existing JSON plan file')
+        with plan.open(encoding='utf-8') as f:
+            text = f.read(262145)
+        if len(text) > 262144:
+            raise PipelineError('Scene plan is too large (maximum 262144 characters)')
+        data = json.loads(text)
+        if not isinstance(data, dict) or data.get('style') != args.style:
+            raise PipelineError(f'plan style must be {args.style}')
+        args.motion_plan = data
     elif args.plan is not None:
-        raise PipelineError('--plan applies only to REF-01')
+        raise PipelineError('--plan applies only to REF-01, REF-02 or REF-03')
     source, url = input_source(args.input, args.allow_download)
     destination = Path(os.path.abspath(Path(args.output).expanduser()))
     if destination.suffix.lower() != '.mp4':
@@ -226,12 +236,12 @@ def preflight(args):
         filters = execute('Check FFmpeg filters', ['ffmpeg', '-hide_banner', '-filters'], timeout=10)
         if not re.search(r'\bass\s+V->V', filters):
             raise PipelineError('Preflight: FFmpeg with libass is required for Lite subtitles')
-    if args.style == 'ref01':
-        for name in ('kit.py', 'setup.py', 'engine/after_clip.py', 'engine/build_studio.py'):
+    if STYLES[args.style].get('scene_plan'):
+        for name in ('kit.py', 'setup.py', 'engine/after_clip.py', 'engine/build_studio.py', 'engine/motion_layers.py'):
             if not (KIT / name).is_file():
                 raise PipelineError(f'REF-01: the bundled kit is incomplete (missing {name}); re-clone the repo')
         for suffix in ('.zip', '.studio.json'):
-            if destination.with_suffix(suffix).exists():
+            if os.path.lexists(destination.with_suffix(suffix)):
                 raise PipelineError(f'Output already exists: {destination.with_suffix(suffix)} belongs to an earlier render')
     return source, url, destination
 
@@ -277,9 +287,10 @@ def lite_render(source, mp4, tmp, start, end, args, audio):
 
 def run(args):
     source, url, destination = preflight(args)
+    motion = STYLES[args.style].get('scene_plan', False)
     js = runtime() if url else None
     profiles = [x for x, enabled in (('lite', args.style == 'lite'), ('youtube', bool(url))) if enabled]
-    if args.style != 'ref01':
+    if not motion or url:
         prepare(profiles, args.install)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.starter-', dir=destination.parent) as folder:
@@ -287,7 +298,7 @@ def run(args):
         if url and js:
             source = download(url, js, tmp)
         _, duration, audio = probe(source)
-        if args.style == 'ref01':
+        if motion:
             # The plan owns the range; the kit validates it against this source.
             start, end = 0.0, duration
         else:
@@ -303,20 +314,22 @@ def run(args):
         elif args.style == 'lite':
             cues, low, high, expected = lite_render(source, mp4, tmp, start, end, args, audio)
         else:
-            plan = Path(os.path.abspath(Path(args.plan).expanduser()))
-            mp4, qc = ref01_render(source, mp4, tmp, plan, args.install, args.reuse_studio)
+            plan = tmp / 'scene.json'
+            plan.write_text(json.dumps(args.motion_plan), encoding='utf-8')
+            mp4, qc = motion_render(source, mp4, tmp, plan, args.install, args.reuse_studio, args.style)
             frames_expected = round(qc['verification']['expected']['duration'] * 30)
-            start, end = 0.0, qc['verification']['expected']['duration']
+            cuts = args.motion_plan['cuts']  # validated by the kit
+            start, end = cuts[0]['in_frame'] / 30, cuts[-1]['out_frame'] / 30
         info, _, output_audio = probe(mp4, count=True)
         frames = int(info.get('nb_read_frames', 0))
-        expected_canvas = (1080, 1920) if args.style == 'ref01' else (720, 1280)
+        expected_canvas = (1080, 1920) if motion else (720, 1280)
         if (info.get('width'), info.get('height'), info.get('avg_frame_rate'), info.get('codec_name')) != (*expected_canvas, '30/1', 'h264') or not frames:
             raise PipelineError(f'Verify: expected nonempty {expected_canvas[0]}x{expected_canvas[1]} H.264 video at 30 fps')
         if expected is not None and (frames != expected or not output_audio):
             raise PipelineError('Verify: Lite output must preserve normalized frame count and audio')
         if qc is not None:
             if frames_expected is None or frames != frames_expected or qc['verification']['status'] != 'passed':
-                raise PipelineError('Verify: REF-01 frame count or Studio verification did not pass')
+                raise PipelineError(f'Verify: {args.style} frame count or Studio verification did not pass')
         # Basic maps audio when available. A cut outside all audio packets
         # may legitimately produce video only even if the source has audio.
         execute('Full decode', ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-i', str(mp4),
@@ -326,16 +339,17 @@ def run(args):
             for suffix in ('.zip', '.studio.json'):
                 source_artifact = mp4.with_suffix(suffix)
                 if not source_artifact.is_file():
-                    raise PipelineError(f'REF-01 render: expected artifact missing ({source_artifact.name})')
+                    raise PipelineError(f'{args.style} render: expected artifact missing ({source_artifact.name})')
                 os.link(source_artifact, destination.with_suffix(suffix))
     return {'style': args.style, 'path': str(destination), 'source_start': start, 'source_end': end,
-            'clip_selection': 'explicit' if args.start is not None else 'first-window',
+            'clip_selection': 'scene-plan' if motion else ('explicit' if args.start is not None else 'first-window'),
             'frames': frames, 'audio': output_audio, 'full_decode': True,
-            'subtitle_cues': cues if args.style != 'ref01' else None,
+            'subtitle_cues': cues if not motion else None,
             'face_tracking': args.style == 'lite', 'crop_x_range': [low, high] if low is not None else None,
             **({'editable_zip': str(destination.with_suffix('.zip')),
                 'studio_report': str(destination.with_suffix('.studio.json')),
                 'studio_verification': qc['verification']['status'],
+                'source_cuts': args.motion_plan['cuts'],
                 } if qc else {})}
 
 
@@ -352,8 +366,8 @@ def main():
     p.add_argument('--punch', help='Basic only; start:end in clip-relative seconds')
     p.add_argument('--language', choices=('id', 'en'), help='Lite: optional speech language hint; default auto')
     p.add_argument('--model', choices=('tiny', 'base', 'small'), default='tiny', help='Lite ASR model')
-    p.add_argument('--plan', help='REF-01 only: explicit scene plan JSON carried with the repo')
-    p.add_argument('--reuse-studio', help='REF-01 only: reuse an existing pinned OpenMotion checkout during --install')
+    p.add_argument('--plan', help='Motion presets: explicit scene plan JSON')
+    p.add_argument('--reuse-studio', help='Motion presets: reuse the pinned OpenMotion checkout during --install')
     p.add_argument('--allow-download', action='store_true', help='allow downloading the supplied YouTube video')
     p.add_argument('--install', action='store_true', help='allow local dependency and model downloads')
     args = parser.parse_args()
