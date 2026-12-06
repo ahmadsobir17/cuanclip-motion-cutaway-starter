@@ -5,7 +5,7 @@ Gunakan Python 3.11+ (3.12 diuji), FFmpeg dan FFprobe di `PATH` dengan libx264/A
 | Job | Jalankan sebelum bekerja | Tambahan |
 |---|---|---|
 | MP4 + timestamp, tanpa caption | `python3 setup.py` | Tanpa paket pip tambahan |
-| Transkrip/auto shortlist oleh agent | `python3 setup.py --asr` | `small` default; `--model tiny` jika CPU lambat, lalu pakai nama yang sama saat `transcribe`. Model diunduh sekali ke cache Hugging Face; audio tidak dikirim. |
+| Transkripsi lokal | `python3 setup.py --asr` | `small` default; `--model tiny` jika CPU lambat, lalu pakai nama yang sama saat `transcribe`. Model diunduh sekali ke cache Hugging Face; audio tidak dikirim. Jika diperlukan, pemilihan momen dilakukan terpisah oleh pengguna atau agent; kit ini tidak menghasilkan shortlist. |
 | YouTube | `python3 setup.py --youtube` | `yt-dlp[default]` + Deno atau Node yang kompatibel. Setup menyediakan Node melalui wheel jika belum sesuai. |
 | Google Drive publik | `python3 setup.py --drive` | `gdown` untuk satu file. Folder, login, dan konten privat bukan scope. |
 | REF-01 editable | `python3 setup.py --openmotion` | Git, Node (22.22.2+/24.15+/26+), npm, Chrome/Chromium. Setup clone/build OpenMotion bersih dan mencoba Chrome Headless Shell bila browser tidak terpasang. |
