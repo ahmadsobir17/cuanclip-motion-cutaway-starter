@@ -1,14 +1,27 @@
 """Turn an arbitrary portable clip plan into a native REF-01 Studio project."""
 import json
+import math
 import os
 from pathlib import Path
 
 from after_clip import ffmpeg, plan_for, probe, read_json, render, require
 from sfx import resolve_cues
-from ref01_motion import MIN_KEY, MIN_PANEL
+from ref01_motion import ICON_NAMES, MIN_ICON, MIN_KEY, MIN_PANEL
 
 ROOT = Path(__file__).resolve().parent
 BANK = ROOT/'soundcn-bank'
+
+
+def validate_icon(icon, start, stop, left, right):
+    require(type(icon) is dict and set(icon)=={'name','x','y','size'}, 'Invalid REF-01 icon fields')
+    require(icon['name'] in ICON_NAMES, 'REF-01 icon name must be banknote or coins')
+    x,y,size=(icon[k] for k in ('x','y','size'))
+    if type(x) is not int or type(y) is not int or type(size) is not int:
+        raise ValueError('REF-01 icon x, y and size must be integer pixels')
+    require(64<=size<=144 and 80<=x<=1000-size and 235<=y<=1460-size,
+            'REF-01 icon size or position outside bounds')
+    require(left<=start and start+MIN_ICON<=stop<=right,
+            f'REF-01 icon needs at least {MIN_ICON} in-range keyword frames')
 
 
 def validate_scene(scene, frames):
@@ -27,22 +40,9 @@ def validate_scene(scene, frames):
     require(cursor==frames, 'Picture must end on the last cut frame')
     cursor=0
     for c in text:
-        allowed={'from','to','hit','y','key','setup','mode','words','style','occlude','size'}
+        allowed={'from','to','hit','y','key','setup','mode','words','style','occlude','size','icon'}
         require(type(c) is dict and set(c)<=allowed and {'from','to','hit','y','key','setup'}<=set(c),
                 'Invalid REF-01 type fields')
-        if c.get('mode')=='under':
-            words=c.get('words')
-            require(c.get('occlude') and isinstance(words,list) and 1<=len(words)<=16,
-                    'under-type needs occlude plus 1-16 word entries')
-            for w in words:
-                require(type(w) is dict and {'at','end','text','rot'}<=set(w)<= {'at','end','text','rot','x0','x1','pop','kick_at','dy'},
-                        'Invalid under word fields')
-                require(all(type(w[k]) is int for k in ('at','end','rot')), 'word at/end/rot must be int frames')
-                # dy is ems of the block font; a 168px word needs ~2.4em to clear the line above.
-                require(type(w.get('dy',0)) in (int,float) and -6<=w.get('dy',0)<=6,
-                        'word dy must be a number in -6..6 em')
-                require(0<=w['at']<w['end'] and isinstance(w['text'],str) and w['text'].strip()
-                        and len(w['text'])<=24, 'Invalid under word text or range')
         a,h,z,y=(c[k] for k in ('from','hit','to','y'))
         if c.get('mode')=='under':
             require(all(type(v) is int for v in (a,h,z,y)) and cursor<=a<h<z<=frames and 200<=y<=1500,
@@ -53,6 +53,30 @@ def validate_scene(scene, frames):
         require(any(b['from']<=a<z<=b['to'] for b in picture), 'Do not cross a picture boundary with a type block')
         require(z-h>=MIN_KEY,
                 f'REF-01 keyword at {h} needs {MIN_KEY} frames before {z}; extend hold or replan')
+        if c.get('mode')=='under':
+            require('icon' not in c, 'For under type attach the icon to the individual word')
+            words=c.get('words')
+            if not (c.get('occlude') and isinstance(words,list) and 1<=len(words)<=16):
+                raise ValueError('under-type needs occlude plus 1-16 word entries')
+            for w in words:
+                require(type(w) is dict and {'at','end','text','rot'}<=set(w)<= {'at','end','text','rot','x0','x1','pop','kick_at','dy','icon'},
+                        'Invalid under word fields')
+                wat,wend,wtext=w['at'],w['end'],w['text']
+                if type(wat) is not int or type(wend) is not int or type(w['rot']) is not int:
+                    raise ValueError('word at/end/rot must be int frames')
+                for axis in ('x0','x1'):
+                    if axis in w:
+                        offset=w[axis]
+                        require(type(offset) is int or (type(offset) is float and math.isfinite(offset)),
+                                f'word {axis} must be a finite number in pixels')
+                require(type(w.get('dy',0)) in (int,float) and -6<=w.get('dy',0)<=6,
+                        'word dy must be a number in -6..6 em')
+                require(0<=wat<wend and isinstance(wtext,str) and wtext.strip()
+                        and len(wtext)<=24, 'Invalid under word text or range')
+                if 'icon' in w:
+                    validate_icon(w['icon'],wat,wend,a,z)
+        elif 'icon' in c:
+            validate_icon(c['icon'],h,z,a,z)
         require(all(isinstance(c[k],str) and '\n' not in c[k] and '\r' not in c[k] and len(c[k])<=lim
                     for k,lim in [('key',48),('setup',56)]) and c['key'].strip(), 'Invalid type text')
         cursor=z

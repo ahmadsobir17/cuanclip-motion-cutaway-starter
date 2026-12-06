@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "style": "ref01",
+  "captions": false,
+  "cuts": [{"in_frame": 0, "out_frame": 120, "crop_x": 0.5}],
+  "ref01": {
+    "picture": [
+      {"from": 0, "to": 24, "mode": "speaker"},
+      {"from": 24, "to": 58, "mode": "chat"},
+      {"from": 58, "to": 79, "mode": "speaker"},
+      {"from": 79, "to": 113, "mode": "paper"},
+      {"from": 113, "to": 120, "mode": "speaker"}
+    ],
+    "type": [
+      {"from": 26, "to": 56, "hit": 34, "y": 455, "setup": "Cek", "key": "PESAN"},
+      {"from": 81, "to": 111, "hit": 89, "y": 455, "setup": "Liat nota", "key": "BAYAR",
+       "icon": {"name": "banknote", "x": 850, "y": 430, "size": 112}}
+    ]
+  },
+  "sfx": []
+}

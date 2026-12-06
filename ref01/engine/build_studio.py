@@ -3,11 +3,27 @@ import html, json, shutil, subprocess as sp, wave
 from pathlib import Path
 import numpy as np
 from sfx import resolve_cues, sha
-from ref01_motion import beat_motion
+from ref01_motion import beat_blocks, beat_icons, beat_motion
 
 ROOT=Path(__file__).resolve().parent
 FPS=30
 RATE=48000
+
+# Palette and paths are bundled, never supplied by the scene plan. ViewBox has
+# room for the outlines and the small spark at the upper right of each prop.
+ICON_ART = {
+    'banknote': '''<path d="m7 13 29-5 4 19-29 5Z" fill="#ef9a3f" stroke="#311b15"/>
+      <path d="m4 20 32-4 3 20-32 4Z" fill="#ffe28a" stroke="#311b15"/>
+      <path d="m9 24 4-.5m16 10 4-.5" stroke="#8c491d"/>
+      <circle cx="21.3" cy="28" r="5" fill="#f7ac4e" stroke="#8c491d"/>
+      <path d="m44 7 0 8m-4-4h8" stroke="#fff0b5"/>''',
+    'coins': '''<path d="M5 29v7c0 4 7 7 15 7s15-3 15-7v-7Z" fill="#ed9340" stroke="#311b15"/>
+      <ellipse cx="20" cy="29" rx="15" ry="7" fill="#ffcd68" stroke="#311b15"/>
+      <path d="M7 22v5c0 3 6 6 13 6s13-3 13-6v-5Z" fill="#f7a847" stroke="#311b15"/>
+      <ellipse cx="20" cy="22" rx="13" ry="6" fill="#ffe28a" stroke="#311b15"/>
+      <path d="M15 22q5-3 10 0" fill="none" stroke="#995322"/>
+      <path d="m39 8 0 10m-5-5h10" stroke="#fff0b5"/>''',
+}
 
 
 def ff(*a):
@@ -34,20 +50,29 @@ def beat_template(sid,plan,index):
         else:
             props='<div id="prop-a" class="sheet older"><i></i><i></i><i></i></div><div id="prop-b" class="sheet"><i></i><i></i><i></i><i></i></div>'
         body.append(props)
-    for c in (c for c in plan['type'] if s['from']<=c['from']<s['to'] and c.get('mode')=='under'):
-        y=c['y']*1.2; ident=f'{sid}-under'
-        # `size` comes from the plan; clamp only so the longest word still fits the 1080px stage.
-        longest=max((len(w['text']) for w in c['words']),default=1)
-        size=min(int(c.get('size') or 168),int(1040/(.58*longest)))
-        words=''.join(
-            f'<span id="{ident}-w{i}" class="uw" style="top:{float(w.get("dy",0)):.2f}em">{html.escape(w["text"])}</span>'
-            for i,w in enumerate(c['words']))
-        body.append(f'<div id="{ident}" class="under" style="top:{y:.1f}px;font-size:{size}px">{words}</div>')
-    for j,c in enumerate(c for c in plan['type'] if s['from']<=c['from']<s['to'] and c.get('mode')!='under'):
-        y=c['y']*1.5; ident=f'{sid}-type-{j}'
+    # Paint under words behind plain type, even if their timing overlaps.
+    blocks=sorted(beat_blocks(plan,index),key=lambda item: item[1].get('mode')!='under')
+    for ident,c in blocks:
+        if c.get('mode')=='under':
+            y=c['y']*1.2
+            # Clamp the plan's size so the longest word still fits the 1080px stage.
+            longest=max((len(w['text']) for w in c['words']),default=1)
+            size=min(int(c.get('size') or 168),int(1040/(.58*longest)))
+            words=''.join(
+                f'<span id="{ident}-w{i}" class="uw" style="top:{float(w.get("dy",0)):.2f}em">{html.escape(w["text"])}</span>'
+                for i,w in enumerate(c['words']))
+            body.append(f'<div id="{ident}" class="under" style="top:{y:.1f}px;font-size:{size}px">{words}</div>')
+            continue
+        y=c['y']*1.5
         key=html.escape(c['key']); setup=html.escape(c['setup']); size=min(174,1550/max(1,len(c['key'])))
-        opening=(index==0 and j==0 and c['from']==0)
+        opening=(index==0 and c['from']==0)
         body.append(f'<div id="{ident}" class="type" style="top:{y:.1f}px;opacity:{1 if opening else 0}"><div id="{ident}-line" class="small">{setup}</div><div id="{ident}-key" class="key" style="font-size:{size:.0f}px">{key}</div></div>')
+    for ident, icon, _, _ in beat_icons(plan, index):
+        size=icon['size']
+        body.append(f'<div id="{ident}" class="keyword-icon" aria-hidden="true" '
+                    f'style="left:{icon["x"]}px;top:{icon["y"]}px;width:{size}px;height:{size}px">'
+                    '<svg viewBox="0 0 50 50" stroke-width="2.2" stroke-linecap="round" '
+                    f'stroke-linejoin="round">{ICON_ART[icon["name"]]}</svg></div>')
     bg='radial-gradient(ellipse at 43% 39%,#fce3a3 0%,#f8c675 48%,#ec9f50 100%)' if panel else 'transparent'
     shadow="text-shadow:0 4px 6px #251811c9;" if not panel else ''
     keycolor='#2b1811' if panel else '#ffe26e'
@@ -62,6 +87,8 @@ def beat_template(sid,plan,index):
 #{sid} .key{{font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.04em;opacity:0; white-space:nowrap;color:{keycolor};}}
 #{sid} .under{{position:absolute;left:0;right:0;height:0;text-align:center;font-family:'Anton',sans-serif;font-weight:400;letter-spacing:-.03em;line-height:.86;opacity:0;color:#fff;text-shadow:0 8px 34px #000000b8,0 2px 0 #0000005c;}}
 #{sid} .uw{{position:absolute;left:0;right:0;top:0;display:block;white-space:nowrap;will-change:transform,filter,opacity;}}
+#{sid} .keyword-icon{{position:absolute;opacity:0;}}
+#{sid} .keyword-icon svg{{display:block;width:100%;height:100%;filter:drop-shadow(0 4px 5px #20110bbb);}}
 #{sid} .bubble,#{sid} .sheet{{position:absolute;opacity:0;border-radius:37px;box-shadow:0 24px 55px #9f511337;}}
 #{sid} .primary{{left:218px;top:974px;width:600px;height:350px;display:grid;place-items:center;background:#38201c;color:#ffd68d;font:bold 54px Arial;letter-spacing:13px;}}
 #{sid} .reply{{left:344px;top:1143px;width:534px;height:247px;background:#fff2cd;padding:46px;}}

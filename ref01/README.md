@@ -54,6 +54,29 @@ ffmpeg -v error -i subject-alpha.webm -vf "select='eq(n\,45)',alphaextract" -fra
 
 Pilih `y` yang memberi visibilitas worst-case ≥55% agar kata tetap terbaca di layar HP sambil mempertahankan potongan badan. Di klip uji, `y=700` menyisakan ~29% (kata tidak terbaca), sedangkan `y=433` memberi ~68% dengan occlusion masih terlihat.
 
+## Ikon pada kata kunci
+
+Tambahkan `"icon": {"name": "coins", "x": 480, "y": 480, "size": 112}` pada blok `type` biasa, atau pada item `words[]` untuk `mode: "under"`. `name` menerima `coins` atau `banknote`; SVG sudah dibundel. `x`/`y` adalah piksel kiri/atas pada kanvas 1080×1920, bukan koordinat `type.y`. `size` 64–144 px. Sisakan ruang untuk gerak dan jauhkan ikon dari muka, tangan, dan tulisan papan.
+
+Ikon mengikuti `hit` blok atau `at` kata, lalu keluar dalam 12–21 frame tanpa SFX baru. Word berikon butuh minimal 12 frame dan harus berada di dalam rentang blok. Pada beat dengan matte, ikon tetap di belakang subjek. Gunakan `kit.py check` lalu cek visual di fase masuk, hold, dan keluar; teks dan ikon tidak perlu bersaing di setiap kata.
+
+## Cutaway yang mengikuti dialog
+
+Pilih visual berdasarkan frasa yang sedang diucapkan: tetap di `speaker` untuk penghubung, pakai `chat` ketika membahas percakapan, dan `paper` untuk nota atau dokumen. Tentukan batas `picture` dari waktu **output setelah concat**, lalu set `hit` tepat di onset kata yang mau ditekankan. Jangan menampilkan informasi sebelum disebut. Untuk nominal hipotetis, beri label **simulasi**, bukan bukti pembayaran.
+
+[Contoh sintetis](examples/clip-ref01-dialogue-cues.json) memakai penanda dialog simulasi, bukan ucapan dari audio fixture: `PESAN` pada frame 34 masuk di `chat`, lalu gambar kembali ke `speaker`; `BAYAR` pada frame 89 masuk di `paper` dengan ikon `banknote`. Contoh ini memakai visual bawaan REF-01, bukan panel custom dari proyek editorial. Untuk klip nyata, ukur onset dari dialog sendiri dan cek hasil sambil mendengarkan audio asli.
+
+Dari root repo, dengan runtime REF-01 yang dipin sudah siap:
+
+```sh
+python3 ref01/kit.py intake demo/ref01-source.mp4 output/dialogue-cues-demo-job
+python3 ref01/kit.py check output/dialogue-cues-demo-job ref01/examples/clip-ref01-dialogue-cues.json
+python3 pipeline.py run demo/ref01-source.mp4 output/dialogue-cues-demo.mp4 \
+  --style ref01 --plan ref01/examples/clip-ref01-dialogue-cues.json
+```
+
+Harapannya 120 frame, 5 beat, 2 blok tipografi, dan 0 cue SFX. Gunakan path output yang baru bila sudah ada.
+
 ## Batas memori saat render
 
 Matte berjalan sebagai stream (decode → segmentasi → encode) sehingga RSS tetap datar, bukan menumpuk seluruh klip di RAM. Pada mesin 7,5 GiB yang juga dipakai browser, render penuh tetap aman kalau dibatasi:

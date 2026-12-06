@@ -3,6 +3,8 @@ FPS = 30
 MIN_PANEL = 24
 MIN_KEY = 12
 KEY_HOLD = 7
+ICON_NAMES = ('banknote', 'coins')
+MIN_ICON = 12
 
 
 def seconds(frames):
@@ -12,6 +14,45 @@ def seconds(frames):
 def tween(sel, start, length, before, after):
     return (f'tl.fromTo("{sel}",{{{before}}},'
             f'{{{after},duration:{seconds(length)}}},{seconds(start)});')
+
+
+def beat_blocks(scene, index):
+    """The same identifiers and type blocks drive both GSAP and markup."""
+    beat = scene['picture'][index]
+    start, stop = beat['from'], beat['to']
+    sid = f'beat-{index+1}'
+    plain = under = 0
+    for block in scene['type']:
+        if not start <= block['from'] < stop:
+            continue
+        if block.get('mode') == 'under':
+            yield (f'{sid}-under-{under}' if under else f'{sid}-under'), block
+            under += 1
+        else:
+            yield f'{sid}-type-{plain}', block
+            plain += 1
+
+
+def beat_icons(scene, index):
+    """Stable HTML ids, icon specs, and beat-local frame ranges."""
+    start = scene['picture'][index]['from']
+    for ident, block in beat_blocks(scene, index):
+        if block.get('mode') == 'under':
+            for i, word in enumerate(block['words']):
+                if 'icon' in word:
+                    yield f'{ident}-w{i}-icon', word['icon'], word['at']-start, word['end']-start
+        elif 'icon' in block:
+            yield f'{ident}-icon', block['icon'], block['hit']-start, block['to']-start
+
+
+def icon_motion(ident, at, until):
+    """Fast rise and settle, brief hold, fade inside the word's own window."""
+    sel = f'#{ident}'
+    end = min(at+21, until)
+    return [tween(sel, at, 7, 'y:20,scale:.56,rotation:-19',
+                  'y:0,scale:1,rotation:0,ease:"back.out(1.65)"'),
+            tween(sel, at, 3, 'opacity:0', 'opacity:1,ease:"power2.out"'),
+            f'tl.to("{sel}",{{opacity:0,y:-12,duration:{seconds(4)},ease:"power1.in"}},{seconds(end-4)});']
 
 
 def beat_motion(scene, index):
@@ -42,15 +83,15 @@ def beat_motion(scene, index):
         for selector,f,rotation in zip(('#prop-a','#prop-b'),(first,second),rotations):
             anim.append(tween(selector,f,settle,'y:54,scale:.89,rotation:0,opacity:0',
                 f'y:0,scale:1,rotation:{rotation},opacity:1,ease:"power3.out"'))
-    under=[c for c in scene['type'] if start<=c['from']<stop and c.get('mode')=='under']
-    for u in under:
-        lines=[dict(l, at=max(0,l['at']-start), end=max(0,l['end']-start),
-                    kick_at=(None if l.get('kick_at') is None else max(0,l['kick_at']-start))) for l in u['words']]
-        anim.extend(under_motion(f'{sid}-under', lines))
-    for j,c in enumerate(c for c in scene['type'] if start <= c['from'] < stop and c.get('mode')!='under'):
+    for block_id,c in beat_blocks(scene,index):
+        if c.get('mode')=='under':
+            lines=[dict(l, at=max(0,l['at']-start), end=max(0,l['end']-start),
+                        kick_at=(None if l.get('kick_at') is None else max(0,l['kick_at']-start))) for l in c['words']]
+            anim.extend(under_motion(block_id, lines))
+            continue
         rel,hit,end = (c[key]-start for key in ('from','hit','to'))
-        ident=f'#{sid}-type-{j}'
-        if not (index==0 and j==0 and rel==0):
+        ident=f'#{block_id}'
+        if not (index==0 and rel==0):
             anim.append(f'tl.set("{ident}",{{opacity:1}},{seconds(rel)});')
             anim.append(tween(ident+'-line',rel,min(7,end-rel-KEY_HOLD),
                 'y:18,clipPath:"inset(0 100% 0 0)"',
@@ -59,6 +100,8 @@ def beat_motion(scene, index):
             'y:28,scale:.95,clipPath:"inset(0 0 100% 0)",opacity:0',
             'y:0,scale:1,clipPath:"inset(0 0 0% 0)",opacity:1,ease:"power3.out"'))
         anim.append(f'tl.set("{ident}",{{opacity:0}},{seconds(end)});')
+    for ident, _, at, until in beat_icons(scene, index):
+        anim.extend(icon_motion(ident, at, until))
     return anim
 
 def under_motion(key_id, lines):

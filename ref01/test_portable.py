@@ -90,6 +90,33 @@ class Portable(unittest.TestCase):
                 validate_scene({'picture':[{'from':0,'to':40,'mode':'speaker'}],
                                 'type':[dict(base,words=[bad])]},40)
 
+    def test_under_word_rejects_non_numeric_or_non_finite_x_offsets(self):
+        import kit
+        from ref01 import validate_scene
+        picture = [{'from':0,'to':30,'mode':'speaker'}]
+        block = {'from':0,'hit':2,'to':20,'y':433,'key':'BAYAR','setup':'',
+                 'mode':'under','occlude':True}
+        word = {'at':2,'end':16,'text':'BAYAR','rot':0}
+        for field in ('x0','x1'):
+            for value in (False, True, '12', {}, None, float('nan'), float('inf'), -float('inf')):
+                with self.subTest(field=field,value=value), self.assertRaisesRegex(ValueError,field):
+                    words = [dict(word, **{field:value})]
+                    validate_scene({'picture':picture,'type':[dict(block,words=words)]},30)
+
+    def test_under_motion_keeps_numeric_x_offsets(self):
+        import kit
+        from ref01 import validate_scene
+        from ref01_motion import beat_motion
+        picture = [{'from':0,'to':30,'mode':'speaker'}]
+        for x0,x1 in ((24,-12.5),(-16.25,8)):
+            with self.subTest(x0=x0,x1=x1):
+                words = [{'at':2,'end':16,'text':'BAYAR','rot':0,'x0':x0,'x1':x1}]
+                block = {'from':0,'hit':2,'to':20,'y':433,'key':'BAYAR','setup':'',
+                         'mode':'under','occlude':True,'words':words}
+                scene = validate_scene({'picture':picture,'type':[block]},30)
+                offset = next(row for row in beat_motion(scene,0) if 'x:"' in row)
+                self.assertIn(f'{{x:"{x0}px"}},{{x:"{x1}px",',offset)
+
     def test_under_motion_offsets_words_to_the_beat(self):
         import re
         import kit
@@ -106,6 +133,81 @@ class Portable(unittest.TestCase):
         self.assertIn('0.20000000',first)
         self.assertIn('tl.set("#beat-2-under",{opacity:1},0)',anim)
         self.assertIn('filter:"blur(0px)"',anim)
+
+    def test_overlapping_under_words_paint_below_plain_type(self):
+        import re
+        import kit
+        from build_studio import beat_template
+        from ref01 import validate_scene
+        picture = [{'from':0,'to':80,'mode':'speaker'}]
+        plain = {'from':0,'hit':2,'to':20,'y':420,'key':'DEPAN','setup':''}
+        under = {'from':20,'hit':22,'to':40,'y':475,'key':'BELAKANG','setup':'',
+                 'mode':'under','occlude':True,
+                 'words':[{'at':10,'end':34,'text':'BELAKANG','rot':0}]}
+        # Legacy under-word ranges may overlap the preceding plain block.
+        text = [plain,under,dict(plain, **{'from':40,'hit':42,'to':60}),
+                dict(under, **{'from':60,'hit':62,'to':80,
+                               'words':[dict(under['words'][0],at=50,end=74)]})]
+        markup = beat_template('beat-1',validate_scene({'picture':picture,'type':text},80),0)
+        ids = re.findall(r'<div id="([\w-]+)" class="(?:under|type)"',markup)
+        self.assertEqual(ids,['beat-1-under','beat-1-under-1','beat-1-type-0','beat-1-type-1'])
+        for ident in ids:
+            self.assertIn(f'tl.set("#{ident}"',markup)
+
+    def test_icon_shares_its_keyword_or_word_start_on_nonzero_beat(self):
+        import re
+        import kit
+        from build_studio import beat_template
+        from ref01 import validate_scene
+        beat = [{'from':0,'to':30,'mode':'speaker'},{'from':30,'to':96,'mode':'speaker'}]
+        note = {'name':'banknote','x':135,'y':380,'size':112}
+        coin = dict(note, name='coins', x=487, y=455, size=92)
+        under = {'from':30,'hit':36,'to':56,'y':420,'key':'BAYAR','setup':'',
+                 'mode':'under','occlude':True,
+                 'words':[{'at':37,'end':50,'text':'BAYAR','rot':0,'icon':note}]}
+        plain = {'from':56,'hit':62,'to':88,'y':445,'key':'KOIN','setup':'','icon':coin}
+        markup = beat_template('beat-2',validate_scene({'picture':beat,'type':[under,plain]},96),1)
+        # Short word ends at local frame 20; the longer plain icon is capped at 32+21.
+        for suffix, frame, end, config in [('under-w0-icon',7,20,note),('type-0-icon',32,53,coin)]:
+            ident = f'beat-2-{suffix}'
+            self.assertRegex(markup,rf'<[^>]+id="{ident}"[^>]*left:{config["x"]}px;top:{config["y"]}px;')
+            self.assertRegex(markup,rf'tl\.fromTo\("#{ident}"[^;]+,{frame/30:.8f}\);')
+            fades = re.findall(rf'tl\.to\("#{ident}",\{{opacity:0,[^;]+duration:([\d.]+),[^;]+\}},([\d.]+)\);',markup)
+            self.assertEqual(fades,[(f'{4/30:.8f}',f'{(end-4)/30:.8f}')],ident)
+            self.assertEqual(len(re.findall(rf'id="{ident}"',markup)),1)
+
+    def test_two_under_blocks_in_one_beat_keep_distinct_icon_ids(self):
+        import re
+        import kit
+        from build_studio import beat_template
+        from ref01 import validate_scene
+        beat = [{'from':0,'to':72,'mode':'speaker'}]
+        note = {'name':'banknote','x':135,'y':380,'size':112}
+        first = {'from':0,'hit':2,'to':30,'y':420,'key':'BAYAR','setup':'',
+                 'mode':'under','occlude':True,
+                 'words':[{'at':2,'end':25,'text':'BAYAR','rot':0,'icon':note}]}
+        second = dict(first, **{'from':34,'hit':35,'to':61,
+                                'words':[dict(first['words'][0], at=35, end=56)]})
+        markup = beat_template('beat-1',validate_scene({'picture':beat,'type':[first,second]},72),0)
+        ids = re.findall(r'id="([\w-]+-icon)"',markup)
+        self.assertEqual(len(ids),2)
+        self.assertEqual(len(set(ids)),2)
+        for ident in ids:
+            self.assertIn(f'tl.fromTo("#{ident}"',markup)
+
+    def test_icon_rejects_unknown_art_unsafe_placement_or_short_word(self):
+        import kit
+        from ref01 import validate_scene
+        beat = [{'from':0,'to':72,'mode':'speaker'}]
+        note = {'name':'banknote','x':135,'y':380,'size':112}
+        word = {'at':12,'end':29,'text':'ONSET','rot':0,'icon':note}
+        block = {'from':10,'hit':12,'to':30,'y':420,'key':'ONSET','setup':'',
+                 'mode':'under','occlude':True}
+        for candidate in (dict(word,icon=dict(note,name='external.svg')),
+                          dict(word,icon=dict(note,x=1010)),
+                          dict(word,icon=None), dict(word,end=22), dict(word,end=33), dict(word,at=9)):
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(ValueError,'icon'):
+                validate_scene({'picture':beat,'type':[dict(block,words=[candidate])]},72)
 
     def test_under_type_emits_font_size_from_plan(self):
         import re
