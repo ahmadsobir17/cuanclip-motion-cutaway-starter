@@ -13,8 +13,8 @@ python3 pipeline.py styles
 | `basic` | MP4 vertikal, crop tengah, opsional punch-in bertimer | Tidak melacak wajah atau menambah subtitle. |
 | `lite` | MP4 vertikal dengan reframing horizontal dan subtitle ucapan | Cocok untuk satu wajah dengan ucapan jelas; bukan pemilih pembicara aktif, tidak mengikuti panel/diagram. CLI berhenti jika deteksi tidak memadai. |
 | `ref01` | Tipografi per beat, cutaway `chat`/`paper`, SFX opsional, MP4 1080×1920, ZIP editable dan laporan Studio | Perlu plan eksplisit dan OpenMotion. Tidak memilih dialog atau beat otomatis. |
-| `ref02` | Panel terang dalam bingkai tetap, sisipan detail kontras, kembali ke footage | Visual diagram bawaan; bukan capture dashboard atau subtitle transkrip. |
-| `ref03` | Slide bermasker, kartu membesar 16% dari atas-tengah, penanda bawah tetap | Penanda adalah teks, bukan tombol aktif; bukan subtitle transkrip. |
+| `ref02` | Caption serif per frasa mengikuti ucapan, panel bukti/chart/stat, hook dan ikon popup opsional; 1080×1920 | Perlu plan dan runtime OpenMotion. Insert adalah ilustrasi, bukan capture dashboard atau subtitle transkrip. |
+| `ref03` | Caption tebal kata-per-kata, kartu checklist/score/slide/stat di atas pembicara, hook dan ikon popup opsional; 1080×1920 | Perlu plan dan runtime OpenMotion. Kartu tinggi bisa menyentuh dagu; penanda tetap teks, bukan tombol aktif. |
 
 `dynamic-podcast` bukan preset publik; CLI menolaknya. Starter ini memakai rentang manual atau plan, bukan shortlist otomatis. `--start`/`--end` memakai detik sumber dan dibatasi 60 detik per render. Punch Basic dihitung dari awal klip. Basic dan Lite menghasilkan 720×1280 @30 fps (H.264, dengan audio bila tersedia). Verifikasi CLI memeriksa metadata dan full decode, bukan kualitas editorial: tonton hasil untuk mengecek crop, sinkronisasi, dan akurasi subtitle.
 

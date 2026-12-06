@@ -3,6 +3,7 @@
 **Potong satu MP4 jadi klip vertikal 9:16 di komputermu.** Demo `basic` tidak butuh akun CuanClip, API key, model AI, atau upload video.
 
 > **Pakai HP? [Buka CuanClip dari HP →](https://cuanclip.id/)** Ini produk web terpisah. Preset Starter di repo ini bukan pilihan preset di dashboard.
+> **Agent / coding assistant:** mulai dari [`AGENTS.md`](AGENTS.md) — perintah, tabel preset, peta dokumen, dan aturan keras. [`CLAUDE.md`](CLAUDE.md) hanya menunjuk ke sana.
 
 ## Coba demo Basic
 
