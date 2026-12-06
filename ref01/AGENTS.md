@@ -1,6 +1,6 @@
 # Panduan Motion Cutaway
 
-Untuk REF-02, REF-03, `hook`, dan `pops` (semua style), ikuti [kontrak caption, insert, hook, dan ikon popup](PANEL-STYLES.md). Aturan `picture` dan `type` di bawah khusus REF-01; ketiganya harus memakai style dan scene yang cocok.
+Untuk REF-02 dan REF-03 ikuti [aturan REF-02](STYLE-ref02.md) dan [aturan REF-03](STYLE-ref03.md); untuk `hook` dan `pops` di semua style ikuti [layer bersama](LAYERS.md). Indeksnya di [PANEL-STYLES.md](PANEL-STYLES.md). Aturan `picture` dan `type` di bawah khusus REF-01; ketiganya harus memakai style dan scene yang cocok.
 
 - Tulis `style` secara eksplisit. Untuk lini motion style, pakai `style: "ref01"`, tulis blok `ref01.picture` dan `ref01.type` meski transcript tersedia, dan gunakan footage bersih. Jangan mewarisi ASS/karaoke, title, progress bar, CTA, speed-up, framing jadi, atau SFX preset Dynamic Podcast. Jangan fallback ke `clean` atau preset lain bila REF-01 gagal.
 - Gunakan `examples/clip-ref01.json` sebagai kontrak, ganti teks simulasi. Gunakan frame @30 fps dengan akhir eksklusif. `cuts` memakai waktu sumber; `ref01.picture`, `ref01.type`, dan `sfx.frame` memakai waktu output setelah concat. `crop_x` adalah framing manual per cut (0 kiri, 1 kanan).
