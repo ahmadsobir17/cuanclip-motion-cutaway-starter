@@ -47,7 +47,7 @@ sebutkan tahapnya. Kalau berhasil, berikan path MP4 dan hasil full_decode.
 | **REF-02 · Editorial + bukti** | Caption serif per frasa dengan satu kata kunci berpendar; panel putih bukti, grafik, atau angka muncul saat pembicara menyebutnya. |
 | **REF-03 · Caption tebal + kartu** | Caption uppercase tebal per kata; kartu checklist, skor, atau angka terbangun di atas pembicara, dengan CTA tetap. |
 
-Ketiga style bisa memakai **hook pembuka** 0,5 detik pertama (`glow-word`, `stack`, `question`, `number`). Agent memilih template dan isinya dari ucapan klip.
+Ketiga style bisa memakai **hook pembuka** 0,5 detik pertama (`glow-word`, `stack`, `question`, `number`) dan **ikon popup** (`pops`) yang muncul saat ikon yang disebut diucapkan. Agent memilih template, ikon, dan isinya dari ucapan klip.
 
 ![Tiga hasil render dari satu sumber sintetis: REF-01, REF-02, dan REF-03.](demo/motion-styles.gif)
 

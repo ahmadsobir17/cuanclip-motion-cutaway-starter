@@ -194,6 +194,7 @@ def render_job(job, recipe, out=None):
                 # New keys only when used, so existing REF-01 tooling sees the same summary.
                 summary.update({k:v for k,v in (('captions',len(scene.get('captions') or [])),
                                                  ('inserts',len(scene.get('inserts') or [])),
+                                                 ('pops',len(scene.get('pops') or [])),
                                                  ('hook',(scene.get('hook') or {}).get('template'))) if v})
             else:
                 summary['frames']=plan_for(base_plan,allow_empty_transcript=not captions)[-1]

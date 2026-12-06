@@ -22,9 +22,26 @@ Cara agent/model mengisi plan:
 
 Hook harus bisa dipertanggungjawabkan. Jangan menulis angka atau klaim yang tidak diucapkan atau tidak terbukti.
 
+## Ikon popup (`pops`, semua style)
+
+`pops` menempelkan stiker ikon kecil pada kata yang sedang diucapkan, jadi penonton melihat benda yang disebut, bukan cuma teksnya.
+
+```json
+"pops": [{"icon": "scissors", "label": "clipping", "from": 563, "to": 623, "anchor": "right"}]
+```
+
+- `icon` harus salah satu nama di `engine/icons.json` (Lucide, lisensi ISC). Pilih ikon yang benar-benar disebut: `scissors` untuk clipping, `mic` untuk podcast, `target` untuk target, `chart-line` untuk grafik, `flame` untuk "lagi hot", `earth` untuk global, dan seterusnya.
+- `from`/`to` frame output, minimal 18 frame. Pasang `from` di kata yang diucapkan, bukan rata per detik.
+- `label` opsional, ≤22 karakter, ditulis singkat seperti diucapkan (`lagi hot`, `paham konteks`). Jangan mengulang caption persis dengan label yang sama; label menjelaskan ikonnya.
+- `anchor` `right` (default) atau `left`. Default kanan karena pembicara umumnya di kiri-tengah frame. `left` hanya kalau subjek memang di kanan.
+- Maksimal 10 popup, tidak boleh menumpuk satu sama lain, dan tidak boleh masuk jendela hook. Popup boleh menimpa insert karena ukurannya kecil.
+- Ikon ini bukan emoji dan bukan ilustrasi bebas. Kalau tidak ada ikon yang cocok, jangan pasang popup.
+
+Stiker memakai satu gaya per style: kartu krem di REF-02, kartu hitam dengan bayangan kuning di REF-03, kaca gelap di REF-01. Animasi masuk, mengapung halus, lalu pergi ditentukan engine.
+
 ## REF-02 (`ref02`): editorial serif + bukti
 
-- `captions`: `[{from, to, text ≤48, emph?}]`, minimal 8 frame per frasa. Teks putih memakai serif (Instrument Serif), di bawah wajah. Kata `emph` tampil dalam sans tebal berwarna lime dengan pendar.
+- `captions`: `[{from, to, text ≤48, emph?}]`, minimal 8 frame per frasa. Teks putih memakai serif (Instrument Serif), di bawah wajah. Kata `emph` tampil dalam sans tebal berwarna lime dengan pendar dan garis bawah yang tumbuh.
 - `inserts` (berurutan, tidak boleh tumpang tindih):
   - `proof` (≥30 frame): 1–3 state `{title ≤40, subtitle?, image?}` di aperture putih penuh. Gambarnya berganti di bingkai yang sama, dan isinya bergeser masuk sekitar 110 px. `image` adalah PNG/JPG/WebP milik sendiri, dengan path relatif terhadap plan.
   - `chart` (24–90 frame): `values` 4–24 angka, opsional `label`. Candlestick gelap berlabel "contoh data". Ini ilustrasi, bukan data pasar.

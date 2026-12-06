@@ -168,8 +168,9 @@ html,body{{margin:0}}*{{box-sizing:border-box}}#{preset}{{position:relative;widt
 #portrait{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}}
 #{preset}>[data-composition-src]{{position:absolute;inset:0;z-index:2;}}
 #{preset}>.subject{{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;}}
-#{preset}>#host-phrases{{z-index:4;pointer-events:none}}
-#{preset}>#host-hook{{z-index:5;pointer-events:none}}
+#{preset}>#host-phrases{{z-index:5;pointer-events:none}}
+#{preset}>#host-pops{{z-index:4;pointer-events:none}}
+#{preset}>#host-hook{{z-index:6;pointer-events:none}}
 </style></head><body><main id="{preset}" data-composition-id="{preset}" data-start="0" data-duration="{seconds}" data-width="1080" data-height="1920" data-fps="{fps}">
 <video id="portrait" class="clip" src="assets/portrait.mp4" data-start="0" data-duration="{seconds}" data-track-index="0" muted playsinline preload="auto"></video>
 <audio id="dialogue" class="clip" src="assets/dialogue.wav" data-start="0" data-duration="{seconds}" data-track-index="1" data-volume="1" preload="auto"></audio>

@@ -25,7 +25,8 @@ def validate_icon(icon, start, stop, left, right):
 
 
 def validate_scene(scene, frames):
-    require(type(scene) is dict and set(scene)=={'picture','type'}, 'REF-01 requires picture and type arrays')
+    require(type(scene) is dict and {'picture','type'}<=set(scene)<= {'picture','type','pops'},
+            'REF-01 requires picture and type arrays (optional pops)')
     picture, text = scene['picture'],scene['type']
     require(type(picture) is list and 1<=len(picture)<=80 and type(text) is list and len(text)<=240, 'Invalid REF-01 array lengths')
     cursor=0
@@ -80,6 +81,10 @@ def validate_scene(scene, frames):
         require(all(isinstance(c[k],str) and '\n' not in c[k] and '\r' not in c[k] and len(c[k])<=lim
                     for k,lim in [('key',48),('setup',56)]) and c['key'].strip(), 'Invalid type text')
         cursor=z
+    pops=scene.get('pops')
+    if pops is not None:
+        from motion_layers import validate_pops
+        scene={**scene,'pops':validate_pops(pops,frames,[])}
     return {'fps':30,'frames':frames,**scene}
 
 

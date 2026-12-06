@@ -9,6 +9,7 @@ Catatan ini tidak mengubah izin penggunaan kode CuanClip. Aset dan dependensi di
 | Font Instrument Serif (Regular, Italic) | Dibundel | [SIL Open Font License](ref01/engine/fonts/OFL-InstrumentSerif.txt) |
 | Font Archivo Black | Dibundel | [SIL Open Font License](ref01/engine/fonts/OFL-ArchivoBlack.txt) |
 | Font Inter (variable) | Dibundel | [SIL Open Font License](ref01/engine/fonts/OFL-Inter.txt) |
+| Ikon Lucide (`ref01/engine/icons.json`) | Dibundel | [ISC License](ref01/engine/LICENSE.lucide.txt) |
 | MediaPipe Selfie Segmenter | Model float16 dibundel untuk matte opsional | [Apache License 2.0](ref01/engine/LICENSE.selfie-segmenter.txt); [sumber model dan checksum](ref01/DEPENDENCIES.md#sumber-upstream). Tidak digunakan oleh Basic. |
 | OpenMotion dan GSAP | Bukan bagian dari demo Basic; OpenMotion dipasang terpisah untuk REF-01 | [Dependensi REF-01](ref01/DEPENDENCIES.md). Periksa ketentuan upstream sebelum membagikan ZIP editable yang dapat membawa runtime GSAP. |
 | Demo Basic dan REF-01 | Fixture sintetis di `demo/` | [Detail demo Basic](demo/README.md), [plan contoh REF-01](ref01/examples/clip-ref01.json) |

@@ -69,6 +69,10 @@ class RefStylesTest(unittest.TestCase):
             broken('ref03', lambda p: p['ref03']['inserts'][0]['items'].extend(['a', 'b', 'c']), '1-4 lines')
             broken('ref03', lambda p: p['hook'].update(lines=['satu']), '2-3 short lines')
             broken('ref01', lambda p: p['hook'].update(to=45), 'after the hook window')
+            broken('ref02', lambda p: p['ref02']['pops'][0].update(icon='rocket-ship'), 'engine/icons.json')
+            broken('ref02', lambda p: p['ref02']['pops'][0].update({'from': 36, 'to': 44}), 'at least 18 frames')
+            broken('ref03', lambda p: p['ref03']['pops'][0].update(anchor='center'), 'anchor is left or right')
+            broken('ref03', lambda p: p['ref03']['pops'][0].update({'from': 4, 'to': 30}), 'out of the hook window')
 
 
 def stress_scenes():

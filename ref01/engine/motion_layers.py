@@ -30,6 +30,11 @@ INSERT_FIELDS = {
     'checklist': ({'title', 'items'}, set()),
     'slide': ({'title'}, {'subtitle', 'image'}),
 }
+# Icon sticker popups: drawn from Lucide (ISC), synced to the spoken word.
+ICONS = json.loads(Path(__file__).with_name('icons.json').read_text(encoding='utf-8'))
+POP_FIELDS = {'icon', 'label', 'from', 'to', 'anchor'}
+POP_ANCHORS = ('left', 'right')
+MIN_POP = 18
 # Per-style look. Everything visual lives here, never in the plan.
 THEME = {
     'ref01': {'hook_key': "'Anton',sans-serif", 'hook_small': "600 58px/1.1 Arial,sans-serif",
@@ -185,6 +190,27 @@ def validate_inserts(style: str, inserts: Any, frames: int, busy):
     return out
 
 
+def validate_pops(pops: Any, frames: int, busy):
+    """Icon stickers that pop on the spoken word. Small, so they may overlap inserts."""
+    require(type(pops) is list and 1 <= len(pops) <= 10, 'pops: 1-10 icon popups')
+    prev = 0
+    out = []
+    for i, pop in enumerate(pops):
+        field = f'pops[{i}]'
+        require(type(pop) is dict and {'icon', 'from', 'to'} <= set(pop) <= POP_FIELDS,
+                f'{field}: icon, from, to; optional label and anchor')
+        require(pop['icon'] in ICONS, f'{field}.icon must be one of engine/icons.json')
+        a, z = frames_range(pop, frames, field, prev)
+        require(z - a >= MIN_POP, f'{field}: each pop needs at least {MIN_POP} frames')
+        require(not any(a < e and s < z for s, e in busy), f'{field}: keep pops out of the hook window')
+        text(pop.get('label'), 22, f'{field}.label', optional=True)
+        anchor = pop.get('anchor', 'right')
+        require(anchor in POP_ANCHORS, f'{field}.anchor is left or right')
+        out.append({**pop, 'anchor': anchor})
+        prev = z
+    return out
+
+
 def image_field(value, field):
     if value is None:
         return
@@ -193,16 +219,17 @@ def image_field(value, field):
 
 
 def validate_motion_scene(style: str, scene: Any, frames: int, hook: Any = None):
-    allowed = {'captions', 'inserts', 'cta'}
+    allowed = {'captions', 'inserts', 'cta', 'pops'}
     require(type(scene) is dict and {'captions', 'inserts'} <= set(scene) <= allowed,
-            f'{style} requires captions and inserts (optional cta)')
+            f'{style} requires captions and inserts (optional cta, pops)')
     busy = [(hook['frm'], hook['end'])] if hook else []
     caps = validate_captions(scene['captions'], frames, busy)
     inserts = validate_inserts(style, scene['inserts'], frames, busy)
-    require(caps or inserts or hook, f'{style}: give at least one caption, insert or hook')
+    pops = validate_pops(scene['pops'], frames, busy) if 'pops' in scene else []
+    require(caps or inserts or pops or hook, f'{style}: give at least one caption, insert, pop or hook')
     text(scene.get('cta'), 28, 'cta', optional=True)
     return {'fps': FPS, 'frames': frames, 'preset': style, 'picture': [], 'type': [],
-            'captions': caps, 'inserts': inserts, 'cta': scene.get('cta'), 'hook': hook}
+            'captions': caps, 'inserts': inserts, 'cta': scene.get('cta'), 'hook': hook, 'pops': pops}
 
 
 def image_paths(plan):
@@ -328,7 +355,7 @@ def hook_template(sid, hook, preset):
     js = ''
     if t == 'glow-word':
         k = hook['key']
-        size = size_line(k, 'black', 880, 220, 56, tracking=-.035)
+        size = size_line(k, 'black', 860, 170, 56, tracking=-.035)
         inner = (f'<div class="shade" id="{sid}-sh"></div><div class="box" style="top:1080px">'
                  + (f'<div class="small" id="{sid}-a" style="text-align:left;padding-left:60px">{esc(hook["setup"])}</div>' if hook.get('setup') else '')
                  + f'<div class="key" id="{sid}-k" style="font-size:{size}px">{esc(k)}</div>'
@@ -390,21 +417,21 @@ def captions_template(sid, scene, seconds):
     js = ''
     if preset == 'ref02':
         style = BASE + (
-            '#S .fade{position:absolute;left:0;right:0;bottom:0;height:820px;'
-            'background:linear-gradient(#0000,#000000a8 62%,#000000c8)}'
-            "#S .cap{position:absolute;left:80px;right:80px;top:1380px;text-align:center;color:#fff;"
-            "font:400 84px/1.04 'Instrument Serif',serif;letter-spacing:-.01em;visibility:hidden;"
-            'text-shadow:0 4px 22px #000d}'
+            "#S .cap{position:absolute;left:110px;right:110px;top:1470px;text-align:center;color:#fff;"
+            "font:400 68px/1.04 'Instrument Serif',serif;letter-spacing:-.01em;visibility:hidden;"
+            'text-shadow:0 2px 3px #000c,0 0 26px #000c,0 0 60px #0009}'
             f"#S .em{{font-family:'Archivo Black',sans-serif;color:{th['accent']};font-size:1.04em;"
-            f'letter-spacing:-.035em;text-shadow:0 0 30px {th["glow"]},0 4px 18px #000c;display:inline-block}}'
+            f'letter-spacing:-.035em;text-shadow:0 0 30px {th["glow"]},0 4px 18px #000c;display:inline-block;'
+            'position:relative}'
+            f"#S .ul{{position:absolute;left:.02em;right:.02em;bottom:-.1em;height:.07em;border-radius:99px;"
+            f"background:{th['accent']};transform-origin:0 50%;box-shadow:0 0 18px {th['glow']}}}"
         )
-        rows.append('<div class="fade"></div>')
     else:
         style = BASE + (
-            "#S .cap{position:absolute;left:70px;right:70px;top:1210px;text-align:center;color:#fff;"
+            "#S .cap{position:absolute;left:110px;right:110px;top:1400px;text-align:center;color:#fff;"
             "font-family:'Archivo Black',sans-serif;text-transform:uppercase;line-height:1.02;"
-            'letter-spacing:-.025em;visibility:hidden;paint-order:stroke fill;-webkit-text-stroke:10px #000;'
-            'text-shadow:0 8px 0 #000,0 10px 26px #0009}'
+            'letter-spacing:-.025em;visibility:hidden;paint-order:stroke fill;-webkit-text-stroke:8px #000;'
+            'text-shadow:0 5px 0 #000,0 8px 22px #0008}'
             '#S .cap .w{display:inline-block;margin:0 .1em}'
             f"#S .em{{color:{th['accent']}}}"
         )
@@ -412,16 +439,20 @@ def captions_template(sid, scene, seconds):
         a, z = c['from'] / FPS, c['to'] / FPS
         cid = f'{sid}-c{i}'
         if preset == 'ref02':
-            size = size_wrap(c['text'], 'serif', 900, 88, 50, 2, emph=c.get('emph'), emph_face='black', emph_scale=1.04)
-            rows.append(f'<div class="cap" id="{cid}" style="font-size:{size}px">{emph_html(c["text"], c.get("emph"))}</div>')
+            size = size_wrap(c['text'], 'serif', 860, 70, 46, 2, emph=c.get('emph'), emph_face='black', emph_scale=1.04)
+            drawn = emph_html(c["text"], c.get("emph"))
+            if c.get('emph'):
+                drawn = drawn.replace('</span>', '<i class="ul"></i></span>')
+            rows.append(f'<div class="cap" id="{cid}" style="font-size:{size}px">{drawn}</div>')
             js += (f'tl.set("#{cid}",{{visibility:"visible"}},{a:.4f});'
                    f'tl.from("#{cid}",{{autoAlpha:0,y:16,duration:.16,ease:"power2.out"}},{a:.4f});')
             if c.get('emph'):
                 js += f'tl.from("#{cid} .em",{{scale:.82,duration:.22,ease:"back.out(2)"}},{a + .04:.4f});'
+                js += f'tl.from("#{cid} .ul",{{scaleX:0,duration:.28,ease:"power3.out"}},{a + .14:.4f});'
             js += f'tl.set("#{cid}",{{visibility:"hidden"}},{z:.4f});'
         else:
-            size = size_wrap(c['text'], 'black', 900, 92, 46, 2, tracking=-.025, upper=True)
-            emph = (c.get('emph') or '').lower().split()
+            size = size_wrap(c['text'], 'black', 860, 74, 44, 2, tracking=-.025, upper=True)
+            emph = [w.strip('.,!?') for w in (c.get('emph') or '').lower().split()]
             words = c['text'].split()
             spans = ''.join(
                 f'<span class="w{" em" if w.lower().strip(".,!?") in emph else ""}">{esc(w)}</span>' for w in words)
@@ -432,13 +463,89 @@ def captions_template(sid, scene, seconds):
                    f'tl.set("#{cid}",{{visibility:"hidden"}},{z:.4f});')
     if scene.get('cta'):
         if preset == 'ref02':
-            style += ("#S .cta{position:absolute;left:60px;right:60px;top:1712px;text-align:center;color:#fff;"
-                      "font:italic 400 58px/1 'Instrument Serif',serif;text-shadow:0 3px 16px #000d}")
+            style += ("#S .cta{position:absolute;left:60px;right:60px;top:1760px;text-align:center;color:#ffffffd0;"
+                      "font:italic 400 44px/1 'Instrument Serif',serif;text-shadow:0 2px 12px #000d}")
         else:
-            style += ("#S .cta{position:absolute;left:60px;right:60px;top:1700px;text-align:center;color:#fff;"
-                      "font:italic 900 66px/1 Arial,sans-serif;letter-spacing:.02em;text-transform:uppercase;"
-                      'text-shadow:0 4px 0 #0009,0 6px 22px #000b}')
+            style += ("#S .cta{position:absolute;left:60px;right:60px;top:1760px;text-align:center;color:#ffffffd8;"
+                      "font:italic 800 42px/1 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;"
+                      'text-shadow:0 3px 0 #0008,0 4px 16px #000b}')
         rows.append(f'<div class="cta" id="{sid}-cta">{esc(scene["cta"])}</div>')
+    return comp(sid, seconds, ''.join(rows), style, js)
+
+
+def pops_template(sid, scene, seconds):
+    """Icon sticker popups. Each one lands on the spoken word, floats, then leaves."""
+    preset = scene.get('preset', 'ref01')
+    th = THEME[preset]
+    if preset == 'ref02':
+        look = ("#S .pop{position:absolute;width:236px;text-align:center}"
+                '#S .tile{position:relative;width:236px;height:236px;border-radius:58px;background:#fbfaf7;'
+                'display:grid;place-items:center;box-shadow:0 22px 44px #0004,0 2px 0 #0002}'
+                '#S .tile svg{width:126px;height:126px;fill:none;stroke:#16150f;stroke-width:2.1;'
+                'stroke-linecap:round;stroke-linejoin:round}'
+                f'#S .dot{{position:absolute;right:24px;bottom:24px;width:26px;height:26px;border-radius:50%;background:{th["accent"]}}}'
+                f'#S .ring{{position:absolute;inset:0;border-radius:58px;border:5px solid {th["accent"]}}}'
+                "#S .lbl{display:inline-block;margin-top:20px;padding:12px 24px 14px;border-radius:999px;"
+                "background:#fbfaf7;color:#16150f;font:800 32px/1 Inter,Arial,sans-serif;"
+                'text-transform:uppercase;letter-spacing:.04em;box-shadow:0 12px 26px #0003}')
+    elif preset == 'ref03':
+        look = ("#S .pop{position:absolute;width:212px;text-align:center}"
+                '#S .tile{position:relative;width:212px;height:212px;border-radius:48px;background:#111;'
+                f'box-shadow:10px 10px 0 {th["accent"]},0 26px 48px #0006;display:grid;place-items:center}}'
+                '#S .tile svg{width:112px;height:112px;fill:none;stroke:#fff;stroke-width:2.1;'
+                'stroke-linecap:round;stroke-linejoin:round}'
+                f'#S .dot{{position:absolute;right:22px;top:22px;width:24px;height:24px;border-radius:50%;background:{th["accent"]}}}'
+                f'#S .ring{{position:absolute;inset:0;border-radius:48px;border:5px solid {th["accent"]}}}'
+                "#S .lbl{display:inline-block;margin-top:24px;padding:12px 26px 14px;border-radius:12px;"
+                f'background:{th["accent"]};color:#1c1405;font:800 33px/1 Inter,Arial,sans-serif;'
+                'text-transform:uppercase;letter-spacing:.03em;box-shadow:0 14px 28px #0005}')
+    else:
+        look = ("#S .pop{position:absolute;width:200px;text-align:center}"
+                '#S .tile{position:relative;width:200px;height:200px;border-radius:44px;background:#14100e;'
+                'border:3px solid #ffffff26;display:grid;place-items:center;box-shadow:0 22px 44px #0007}'
+                '#S .tile svg{width:106px;height:106px;fill:none;stroke:#ffe26e;stroke-width:2.1;'
+                'stroke-linecap:round;stroke-linejoin:round}'
+                '#S .dot{display:none}'
+                '#S .ring{position:absolute;inset:0;border-radius:44px;border:4px solid #ffe26e}'
+                "#S .lbl{display:inline-block;margin-top:18px;padding:11px 22px 13px;border-radius:999px;"
+                "background:#ffe26e;color:#22140f;font:800 30px/1 Inter,Arial,sans-serif;"
+                'text-transform:uppercase;letter-spacing:.04em;box-shadow:0 12px 26px #0006}')
+    style = BASE + "#S .pop{visibility:hidden}" + look
+    # A face left of centre leaves the lower-left and the right column free; stickers
+    # alternate height so two in a row never stack into a column of boxes.
+    rows, js = [], ''
+    seen = {'left': 0, 'right': 0}
+    for i, pop in enumerate(scene['pops']):
+        pid = f'{sid}-p{i}'
+        a, z = pop['from'] / FPS, pop['to'] / FPS
+        dur = z - a
+        n = seen[pop['anchor']]
+        seen[pop['anchor']] += 1
+        top = (700, 960)[n % 2] if pop['anchor'] == 'left' else (520, 860)[n % 2]
+        pos = 'left:44px' if pop['anchor'] == 'left' else 'right:44px'
+        rot = (-6, 5, -4, 6, -3)[i % 5]
+        label = pop.get('label')
+        lbl = ''
+        if label:
+            px = size_line(label, 'inter-bold', 380, 33, 26, upper=True, tracking=.04)
+            lbl = f'<div class="lbl" id="{pid}-l" style="font-size:{px}px">{esc(label)}</div>'
+        ring = '' if preset == 'ref01' else f'<i class="ring" id="{pid}-r"></i>'
+        dot = '' if preset == 'ref01' else '<i class="dot"></i>'
+        rows.append(
+            f'<div class="pop" id="{pid}" style="{pos};top:{top}px;transform:rotate({rot}deg)">'
+            f'<div class="tile">{ring}<svg viewBox="0 0 24 24">{ICONS[pop["icon"]]}</svg>{dot}</div>{lbl}</div>')
+        js += (f'tl.set("#{pid}",{{visibility:"visible"}},{a:.4f});'
+               f'tl.from("#{pid}",{{scale:.35,autoAlpha:0,rotation:{rot - 16},duration:.3,ease:"back.out(2.4)"}},{a:.4f});')
+        if label:
+            js += (f'tl.from("#{pid}-l",{{autoAlpha:0,y:16,duration:.22,ease:"power2.out"}},{a + .08:.4f});')
+        if ring:
+            js += (f'tl.fromTo("#{pid}-r",{{scale:1,opacity:.6}},'
+                   f'{{scale:1.42,opacity:0,duration:.5,ease:"power2.out"}},{a + .04:.4f});')
+        # A slow float keeps the sticker alive without stealing attention.
+        js += (f'tl.to("#{pid}",{{y:-14,duration:{min(.9, max(.35, dur * .3)):.3f},ease:"sine.inOut",'
+               f'yoyo:true,repeat:1}},{a + .34:.4f});'
+               f'tl.to("#{pid}",{{scale:.88,autoAlpha:0,duration:.18,ease:"power2.in"}},{z - .18:.4f});'
+               f'tl.set("#{pid}",{{visibility:"hidden"}},{z:.4f});')
     return comp(sid, seconds, ''.join(rows), style, js)
 
 
@@ -550,21 +657,21 @@ def insert_template(sid, ins, preset, images):
         img = images.get(id(ins))
         inner = (f'<div class="warm"><div class="mask"><div class="card" id="{sid}-c">'
                  + (f'<div class="media">{image_tag(img, "pic")}</div>' if img else '<div class="glyph"><i></i><i></i><i></i></div>')
-                 + f'<div class="t" style="font-size:{size_wrap(ins["title"], "black", 600, 80, 44, 3, tracking=-.035)}px">{esc(ins["title"])}</div>'
+                 + f'<div class="t" style="font-size:{size_wrap(ins["title"], "black", 520, 52, 34, 2, tracking=-.035)}px">{esc(ins["title"])}</div>'
                  + (f'<div class="sub">{esc(ins["subtitle"])}</div>' if ins.get('subtitle') else '') + '</div></div></div>')
         style = BASE + (
-            '#S .warm{position:absolute;left:90px;right:90px;top:230px;height:1180px;border-radius:34px;'
+            '#S .warm{position:absolute;left:200px;right:200px;top:980px;height:560px;border-radius:30px;'
             'background:radial-gradient(ellipse at 40% 35%,#ffe6b8,#f4b46a 70%,#e8964d);box-shadow:0 26px 70px #0008}'
             '#S .mask{position:absolute;inset:0;overflow:hidden;border-radius:34px}'
-            '#S .card{position:absolute;left:90px;right:90px;top:200px;padding:56px;border-radius:30px;background:#fffdf7;'
+            '#S .card{position:absolute;left:44px;right:44px;top:44px;padding:36px 40px;border-radius:24px;background:#fffdf7;'
             'box-shadow:0 24px 60px #8a4a1a55;text-align:left;color:#20140b}'
-            '#S .media{height:420px;border-radius:20px;overflow:hidden;background:#f1e7d6}'
+            '#S .media{height:220px;border-radius:16px;overflow:hidden;background:#f1e7d6}'
             '#S .pic{width:100%;height:100%;object-fit:cover;display:block}'
-            '#S .glyph{display:flex;gap:18px;align-items:flex-end;height:300px}'
+            '#S .glyph{display:flex;gap:14px;align-items:flex-end;height:150px}'
             '#S .glyph i{flex:1;border-radius:14px 14px 4px 4px;background:#f08a3c}'
             '#S .glyph i:nth-child(1){height:42%;opacity:.45}#S .glyph i:nth-child(2){height:68%;opacity:.7}#S .glyph i:nth-child(3){height:100%}'
-            "#S .t{margin-top:40px;font:400 80px/1 'Archivo Black',sans-serif;letter-spacing:-.035em}"
-            "#S .sub{margin-top:18px;font:600 36px/1.2 Arial,sans-serif;color:#7a5a3c}"
+            "#S .t{margin-top:26px;font:400 52px/1.02 'Archivo Black',sans-serif;letter-spacing:-.035em}"
+            "#S .sub{margin-top:12px;font:600 28px/1.2 Inter,Arial,sans-serif;color:#7a5a3c}"
         )
         js = f'tl.fromTo("#{sid}-c",{{x:620}},{{x:0,duration:{min(1.0, dur * .6):.3f},ease:"power3.out"}},0);'
     else:  # ref03 floating cards: score, checklist, stat. Appear in one frame, then grow from top-centre.
@@ -583,11 +690,11 @@ def insert_template(sid, ins, preset, images):
         elif kind == 'checklist':
             n = len(ins['items'])
             # One item size for the whole card, from real glyph widths: 1 line if it fits, else 2.
-            item_px = min(size_wrap(x, 'inter-bold', 540, 46, 32, 2) for x in ins['items'])
-            title_px = size_wrap(ins['title'], 'inter-bold', 640, 50, 36, 2, tracking=-.02)
-            rows = sum(line_count(x, advances(x, 'inter-bold'), item_px, 540) for x in ins['items'])
-            title_rows = line_count(ins['title'], advances(ins['title'], 'inter-bold', tracking=-.02), title_px, 640)
-            height = 88 + title_rows * title_px * 1.1 + n * 30 + rows * max(62, item_px * 1.15)
+            item_px = min(size_wrap(x, 'inter-bold', 460, 40, 28, 2) for x in ins['items'])
+            title_px = size_wrap(ins['title'], 'inter-bold', 540, 42, 30, 2, tracking=-.02)
+            rows = sum(line_count(x, advances(x, 'inter-bold'), item_px, 460) for x in ins['items'])
+            title_rows = line_count(ins['title'], advances(ins['title'], 'inter-bold', tracking=-.02), title_px, 540)
+            height = 76 + title_rows * title_px * 1.1 + n * 22 + rows * max(52, item_px * 1.15)
             # The card grows 16% from its top edge; keep the grown card clear of the CTA band.
             card_top = int(min(1010, 1640 - height * 1.16))
             body = (f'<div class="t" style="font-size:{title_px}px">{esc(ins["title"])}</div>' + ''.join(
@@ -599,27 +706,27 @@ def insert_template(sid, ins, preset, images):
                 js += (f'tl.from("#{sid}-i{j}",{{autoAlpha:0,x:-24,duration:.22,ease:"power2.out"}},{at:.3f});'
                        f'tl.from("#{sid}-i{j} .box",{{scale:0,duration:.24,ease:"back.out(2.4)"}},{at + .04:.3f});')
         else:
-            body = (f'<div class="sv" style="font-size:{size_line(ins["value"], "black", 620, 220, 56, tracking=-.05)}px">'
+            body = (f'<div class="sv" style="font-size:{size_line(ins["value"], "black", 540, 180, 50, tracking=-.05)}px">'
                     f'{esc(ins["value"])}</div><div class="hint big">{esc(ins["label"])}</div>')
         top = card_top if kind == 'checklist' else 1010
         inner = f'<div class="card" id="{sid}-c" style="top:{top}px">{body}</div>'
         style = BASE + (
-            '#S .card{position:absolute;left:170px;right:170px;top:1010px;padding:44px 48px;border-radius:32px;'
+            '#S .card{position:absolute;left:220px;right:220px;top:1010px;padding:38px 42px;border-radius:28px;'
             'background:#fff;color:#111;transform-origin:50% 0%;box-shadow:0 28px 70px #0007,0 2px 0 #0001}'
             "#S .t{font:700 50px/1.1 Inter,Arial,sans-serif;letter-spacing:-.02em}"
             "#S .hint{font:500 30px/1.2 Inter,Arial,sans-serif;color:#9a8f86;margin-top:8px}"
             '#S .hint.big{font-size:38px;color:#555;text-align:center}'
             '#S .row{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}'
-            "#S .val{font:900 96px/1 Arial,sans-serif;color:#e1574d;letter-spacing:-.04em;white-space:nowrap}"
+            "#S .val{font:900 80px/1 Inter,Arial,sans-serif;color:#e1574d;letter-spacing:-.04em;white-space:nowrap}"
             '#S .val small{font-size:.5em;color:#e1574d99}'
             '#S .track{position:relative;margin-top:44px;height:22px;border-radius:22px;'
             'background:linear-gradient(90deg,#9fe6dd,#fff0a6 55%,#e3e3e3)}'
             '#S .track b{position:absolute;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;'
             'background:#e1574d;box-shadow:0 0 0 7px #fff,0 6px 16px #0004}'
             "#S .ticks{display:flex;justify-content:space-between;margin-top:18px;font:600 28px/1 Arial,sans-serif;color:#777}"
-            '#S .it{display:flex;align-items:center;gap:26px;margin-top:30px;font:700 46px/1.15 Inter,Arial,sans-serif;color:#222}'
-            '#S .box{flex:none;width:62px;height:62px;border-radius:16px;background:#2ecc71;display:grid;place-items:center}'
-            '#S .box svg{width:44px;height:44px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}'
+            '#S .it{display:flex;align-items:center;gap:20px;margin-top:22px;font:700 40px/1.15 Inter,Arial,sans-serif;color:#222}'
+            '#S .box{flex:none;width:52px;height:52px;border-radius:14px;background:#2ecc71;display:grid;place-items:center}'
+            '#S .box svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}'
             "#S .sv{font:400 220px/0.95 'Archivo Black',sans-serif;letter-spacing:-.05em;text-align:center;color:#111}"
         )
         js = (f'tl.fromTo("#{sid}-c",{{scale:1}},{{scale:1.16,duration:{min(1.1, dur * .45):.3f},ease:"power2.inOut"}},.12);'
@@ -657,6 +764,9 @@ def write_layers(dest: Path, scene, seconds):
             # Not named "captions": Studio reserves that for its own caption track.
             (dest / 'compositions/phrases.html').write_text(captions_template('phrases', scene, seconds), encoding='utf-8')
             hosts.append(host('phrases', 0, seconds, 5))
+    if scene.get('pops'):
+        (dest / 'compositions/pops.html').write_text(pops_template('pops', scene, seconds), encoding='utf-8')
+        hosts.append(host('pops', 0, seconds, 7))
     hook = scene.get('hook')
     if hook:
         (dest / 'compositions/hook.html').write_text(hook_template('hook', hook, preset), encoding='utf-8')
