@@ -46,7 +46,7 @@ python3 pipeline.py run demo/ref01-source.mp4 output/ref02.mp4 --style ref02 --p
 python3 pipeline.py run demo/ref01-source.mp4 output/ref03.mp4 --style ref03 --plan ref01/examples/clip-ref03.json
 ```
 
-Range berasal dari `cuts` di plan, bukan `--start`/`--end`. Untuk video sendiri, salin plan style yang sama lalu edit rentang, teks, dan beat. Ikuti [aturan plan](ref01/AGENTS.md) dan [setup runtime](ref01/DEPENDENCIES.md). Untuk framing REF-01 ada [panduan framing board](ref01/BOARD-FOCUS.md). Untuk plan REF-02/03, mulai dari [indeks aturan plan](ref01/PANEL-STYLES.md); detailnya di [REF-02](ref01/STYLE-ref02.md), [REF-03](ref01/STYLE-ref03.md), dan [hook + ikon popup](ref01/LAYERS.md).
+Range berasal dari `cuts` di plan, bukan `--start`/`--end`. Untuk video sendiri, salin plan style yang sama lalu edit rentang, teks, dan beat. Ikuti [pintu masuk aturan plan REF-01](ref01/AGENTS.md) (rinciannya [plan](ref01/PLAN-rules.md), [matte](ref01/MATTE.md), [SFX](ref01/SFX.md)) dan [setup runtime](ref01/DEPENDENCIES.md). Untuk framing REF-01 ada [panduan framing board](ref01/BOARD-FOCUS.md). Untuk plan REF-02/03, mulai dari [indeks aturan plan](ref01/PANEL-STYLES.md); detailnya di [REF-02](ref01/STYLE-ref02.md), [REF-03](ref01/STYLE-ref03.md), dan [hook + ikon popup](ref01/LAYERS.md).
 
 `--install` menyiapkan kit dan membangun OpenMotion pada commit yang dipin; butuh Git, Node, npm dan Chrome/Chromium. `--reuse-studio /path/checkout` menerima checkout OpenMotion yang dibangun pada revisi yang sama. Render menghasilkan MP4, ZIP editable, dan `*.studio.json`; ZIP contoh tidak dibundel. Tinjau ketentuan dependency sebelum membagikan ZIP editable; lihat [catatan pihak ketiga](THIRD_PARTY_NOTICES.md).
 

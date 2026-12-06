@@ -4,7 +4,7 @@ Tiga style motion memakai kontrak plan yang sama bentuknya, tetapi aturan isinya
 
 | style | kesan | dokumen | contoh |
 |---|---|---|---|
-| REF-01 | tipografi per beat di atas footage, cutaway `chat`/`paper` | [AGENTS.md](AGENTS.md), framing di [BOARD-FOCUS.md](BOARD-FOCUS.md) | `examples/clip-ref01.json`, `examples/clip-ref01-hook.json` |
+| REF-01 | tipografi per beat di atas footage, cutaway `chat`/`paper` | [AGENTS.md](AGENTS.md) (pintu masuk), [PLAN-rules.md](PLAN-rules.md), [MATTE.md](MATTE.md), [SFX.md](SFX.md), framing di [BOARD-FOCUS.md](BOARD-FOCUS.md) | `examples/clip-ref01.json`, `examples/clip-ref01-hook.json` |
 | REF-02 | editorial serif + panel bukti | [STYLE-ref02.md](STYLE-ref02.md) | `examples/clip-ref02.json` |
 | REF-03 | caption tebal + kartu di atas pembicara | [STYLE-ref03.md](STYLE-ref03.md) | `examples/clip-ref03.json` |
 | semua | hook pembuka dan ikon popup | [LAYERS.md](LAYERS.md) | tersebar di ketiga contoh |

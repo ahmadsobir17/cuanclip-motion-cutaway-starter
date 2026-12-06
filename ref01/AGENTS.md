@@ -1,14 +1,21 @@
-# Panduan Motion Cutaway
+# REF-01: panduan agent
 
-Untuk REF-02 dan REF-03 ikuti [aturan REF-02](STYLE-ref02.md) dan [aturan REF-03](STYLE-ref03.md); untuk `hook` dan `pops` di semua style ikuti [layer bersama](LAYERS.md). Indeksnya di [PANEL-STYLES.md](PANEL-STYLES.md). Aturan `picture` dan `type` di bawah khusus REF-01; ketiganya harus memakai style dan scene yang cocok.
+REF-01 menyusun tipografi per beat di atas footage pembicara, dengan cutaway `chat`/`paper` dan SFX opsional. Hasilnya 1080×1920 dan wajib memakai plan eksplisit.
 
-- Tulis `style` secara eksplisit. Untuk lini motion style, pakai `style: "ref01"`, tulis blok `ref01.picture` dan `ref01.type` meski transcript tersedia, dan gunakan footage bersih. Jangan mewarisi ASS/karaoke, title, progress bar, CTA, speed-up, framing jadi, atau SFX preset Dynamic Podcast. Jangan fallback ke `clean` atau preset lain bila REF-01 gagal.
-- Gunakan `examples/clip-ref01.json` sebagai kontrak, ganti teks simulasi. Gunakan frame @30 fps dengan akhir eksklusif. `cuts` memakai waktu sumber; `ref01.picture`, `ref01.type`, dan `sfx.frame` memakai waktu output setelah concat. `crop_x` adalah framing manual per cut (0 kiri, 1 kanan).
-- Untuk fokus ke papan atau objek saat aksi, ikuti [`BOARD-FOCUS.md`](BOARD-FOCUS.md). Pecah `cuts[]` tanpa mengubah urutan frame sumber; jangan geser waktu hook, dialog, beat, atau SFX cuma untuk reframing.
-- `speaker` adalah default editorial; pilih `chat` saat membahas percakapan atau `paper` untuk bukti tertulis. `picture` menutup timeline tanpa gap. Cutaway minimal 24 frame. `type` tidak boleh melintasi batas picture; kata yang diaksen harus dari ucapan dan punya hold minimal 12 frame setelah `hit`. `captions: false` tidak mematikan `type` eksplisit. `captions: true` perlu transcript. Hindari efek di tiap kata; pakai satu fokus visual per beat.
-- Agen/model memilih momen, beat, kata kunci, dan cue dari `engine/soundcn-bank/catalog.json`; engine menetapkan animasi/easing. Repo tidak memanggil API model. Pakai bahan sendiri/berizin dan jangan kirim media/transcript ke luar tanpa izin. Download opsional hanya untuk sumber tunggal berizin, pakai `--allow-download` dan profil setup yang tepat.
-- Untuk `mode: "under"` + `occlude: true` (teks di belakang pembicara): jangan tebak `y`. Ukur visibilitas kata terhadap `subject-alpha.webm` (lihat README) dan pilih `y` dengan worst-case ≥55%. Matte yang melebar ke tepi frame berarti model salah membaca latar, bukan threshold yang kurang — menaikkan ambang praktis tidak mengubah cakupan (41,2% vs 40,5% pada 0,45 vs 0,65). Periksa alpha sebelum render penuh; render 1.014 frame butuh ~13 menit.
-- **Jangan isi tiap detik dengan kata.** Kalau hanya satu kata tampil sesaat sambil berganti-ganti, hasilnya terasa lemah walau tipografinya besar. Penuhi layar lebih dulu (tumpuk dengan `dy` ke atas) supaya tiap kata baru menambah massa, bukan menggantikan yang lama.
-- Selaraskan `at` kata dengan onset suara, bukan tebakan rata: ukur RMS per frame audio hasil (`ffmpeg -vn` + baca sampel 1.600/frame @48k) dan cari lompatan tajam. Pada klip uji onset jatuh di frame 14, 34, 41, 48, 74 — menggeser kata 3–4 frame saja sudah terasa lepas dari ucapan.
-- Taruh SFX aksen di frame kemunculan kata, bukan di frame acak. Cue yang berjarak <5 frame satu sama lain ditolak validator sebagai tumpang tindih, jadi pilih satu cue per kata.
-- Jalankan `kit.py check JOB PLAN` sebelum `kit.py render`. Tinjau crop, timing kata, sinkron dialog dan SFX, dan frame transisi pada hasil. ZIP editable tetap privat kecuali diminta. Jangan push media, mengubah worker utama, atau deploy hanya karena fixture lokal lulus.
+Halaman ini pintu masuknya. Aturan rinci dipecah per topik supaya tidak menumpuk di satu file:
+
+| Topik | Baca |
+|---|---|
+| Menulis plan, waktu, framing, `picture`/`type`, sinkron kata dengan suara | [PLAN-rules.md](PLAN-rules.md) |
+| Teks di belakang pembicara (`mode: "under"`, `occlude`) | [MATTE.md](MATTE.md) |
+| Cue SFX dan katalognya | [SFX.md](SFX.md) |
+| Mengarahkan framing ke papan atau objek tanpa retiming | [BOARD-FOCUS.md](BOARD-FOCUS.md) |
+| Aturan `ref02` / `ref03` dan layer bersama | [PANEL-STYLES.md](PANEL-STYLES.md) |
+
+## Aturan yang berlaku di semua halaman
+
+- Jalankan `kit.py check JOB PLAN` sebelum `kit.py render`. Pipeline memanggil check yang sama, tetapi `kit.py` mencetak error validasi yang sebenarnya.
+- Pakai bahan sendiri atau berizin. Jangan kirim media atau transcript ke luar tanpa izin. Unduhan opsional hanya untuk satu sumber berizin, dengan `--allow-download` dan profil setup yang tepat.
+- ZIP editable tetap privat kecuali diminta.
+- Tinjau crop, timing kata, sinkron dialog dan SFX, serta frame transisi pada hasil render. Verifikasi teknis bukan QC visual.
+- Jangan push media, mengubah worker utama, atau deploy hanya karena fixture lokal lulus.

@@ -49,7 +49,7 @@ Routing: use `lite` when asked to clip a speech video without naming a style; us
 | Run or troubleshoot a preset | [`GUIDE.md`](GUIDE.md) |
 | Plan rules for `ref02` / `ref03` | [`ref01/STYLE-ref02.md`](ref01/STYLE-ref02.md), [`ref01/STYLE-ref03.md`](ref01/STYLE-ref03.md) |
 | Hook and icon-popup rules (all styles) | [`ref01/LAYERS.md`](ref01/LAYERS.md) |
-| Plan rules for `ref01` | [`ref01/AGENTS.md`](ref01/AGENTS.md) |
+| Plan, matte and SFX rules for `ref01` | [`ref01/AGENTS.md`](ref01/AGENTS.md) |
 | Aim framing at a board or object without retiming | [`ref01/BOARD-FOCUS.md`](ref01/BOARD-FOCUS.md) |
 | Runtime, pinned OpenMotion, dependency setup | [`ref01/DEPENDENCIES.md`](ref01/DEPENDENCIES.md) |
 | Index of every plan doc | [`ref01/PANEL-STYLES.md`](ref01/PANEL-STYLES.md) |
