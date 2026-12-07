@@ -32,6 +32,8 @@ Siapkan Python dengan `venv` dan `pip`, FFmpeg dengan `libass`, serta font DejaV
 
 Untuk satu video HTTPS YouTube yang kamu punya izin untuk unduh dan olah, gunakan URL yang dikutip sebagai input dan tambahkan `--allow-download`. Jalur ini membutuhkan downloader dan Deno atau Node yang kompatibel; lihat [`requirements/youtube.txt`](requirements/youtube.txt) dan [dependensi](ref01/DEPENDENCIES.md). Batas unduh 30 menit dan ada batas ukuran/format. Jika YouTube menolak, gunakan MP4 lokal berizin, bukan cookies atau bypass.
 
+Sumber YouTube sering lebih dari 60 menit dan melewati batas 30 menit di atas. Unduh sendiri di mesin yang diizinkan, lalu beri MP4 lokal ke `pipeline.py`. Pilih satu segmen 15-60 detik lebih dulu (`--start`/`--end` untuk `basic`; `cuts` di plan untuk REF), jangan merender video penuh.
+
 ## Tiga style motion
 
 ![Contoh sintetis: crop sumber, tipografi speaker, cutaway chat, lalu kembali ke speaker.](demo/ref01-before-after.jpg)
@@ -51,6 +53,8 @@ Range berasal dari `cuts` di plan, bukan `--start`/`--end`. Untuk video sendiri,
 `--install` menyiapkan kit dan membangun OpenMotion pada commit yang dipin; butuh Git, Node, npm dan Chrome/Chromium. `--reuse-studio /path/checkout` menerima checkout OpenMotion yang dibangun pada revisi yang sama. Render menghasilkan MP4, ZIP editable, dan `*.studio.json`; ZIP contoh tidak dibundel. Tinjau ketentuan dependency sebelum membagikan ZIP editable; lihat [catatan pihak ketiga](THIRD_PARTY_NOTICES.md).
 
 ## Tes dari environment bersih
+
+Satu perintah untuk semua suite offline: `./run-tests.sh` (membuat `.starter-venv` bila belum ada; beri path Python 3.12 sebagai argumen bila default sistem terlalu baru). Rinciannya di bawah.
 
 ```sh
 # Smoke Basic dan kontrak CLI tanpa mengunduh model:

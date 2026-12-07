@@ -352,6 +352,18 @@ def hook_template(sid, hook, preset):
         "#S .line{display:block;white-space:nowrap;font-family:'Archivo Black',sans-serif;text-transform:uppercase;"
         'line-height:1.02;letter-spacing:-.03em}'
     )
+    # Premium finish shared by every template: corner brackets frame the hook and a
+    # light sweep crosses the accent word once it has landed.
+    style += (
+        f'#S .brk{{position:absolute;width:86px;height:86px;border:0 solid {th["accent"]};filter:drop-shadow(0 0 10px {th["glow"]})}}'
+        '#S .brk.tl{left:-14px;top:-48px;border-width:9px 0 0 9px;border-top-left-radius:18px}'
+        '#S .brk.tr{right:-14px;top:-48px;border-width:9px 9px 0 0;border-top-right-radius:18px}'
+        '#S .brk.bl{left:-14px;bottom:-48px;border-width:0 0 9px 9px;border-bottom-left-radius:18px}'
+        '#S .brk.br{right:-14px;bottom:-48px;border-width:0 9px 9px 0;border-bottom-right-radius:18px}'
+        '#S .sweep{position:absolute;inset:0;overflow:hidden;mix-blend-mode:screen}'
+        '#S .sweep i{position:absolute;top:-20%;bottom:-20%;width:180px;left:-260px;transform:translateX(0) skewX(-18deg);'
+        'background:linear-gradient(90deg,#fff0,#ffffff90,#fff0)}'
+    )
     js = ''
     if t == 'glow-word':
         k = hook['key']
@@ -406,6 +418,13 @@ def hook_template(sid, hook, preset):
                f'tl.to(o,{{v:{target},duration:{min(.8, dur * .45):.3f},ease:"power2.out",onUpdate:function(){{'
                f'el.textContent="{esc(sign)}"+o.v.toFixed({places}).replace(".","{sep}")+"{esc(unit)}";}}}},0);}})();'
                f'tl.from("#{sid}-lab",{{autoAlpha:0,y:26,duration:.24,ease:"power2.out"}},.32);')
+    # Premium finish: brackets snap onto the hook box, then a light sweep crosses it.
+    frame = ''.join(f'<i class="brk {c}" id="{sid}-b{c}"></i>' for c in ('tl', 'tr', 'bl', 'br'))
+    frame += f'<div class="sweep"><i id="{sid}-sw"></i></div>'
+    inner = inner[::-1].replace('>vid/<', '>vid/<' + frame[::-1], 1)[::-1]
+    js += (f'tl.from("#{sid} .brk",{{autoAlpha:0,scale:1.7,duration:.26,ease:"back.out(2)",stagger:.04}},.18);'
+           f'tl.to("#{sid}-sw",{{x:1560,duration:.55,ease:"power2.inOut"}},{min(.6, o0 * .5):.3f});'
+           f'tl.to("#{sid} .box",{{y:-10,duration:{max(.3, o0 - .5):.3f},ease:"sine.inOut"}},.5);')
     js += f'tl.to("#{sid}",{{autoAlpha:0,duration:{out:.3f},ease:"power1.in"}},{o0:.3f});'
     return comp(sid, dur, inner, style, js)
 
@@ -433,7 +452,9 @@ def captions_template(sid, scene, seconds):
             'letter-spacing:-.025em;visibility:hidden;paint-order:stroke fill;-webkit-text-stroke:8px #000;'
             'text-shadow:0 5px 0 #000,0 8px 22px #0008}'
             '#S .cap .w{display:inline-block;margin:0 .1em}'
-            f"#S .em{{color:{th['accent']}}}"
+            f"#S .em{{color:{th['accent']};position:relative}}"
+            f"#S .em:before{{content:'';position:absolute;left:-.12em;right:-.12em;top:.06em;bottom:.02em;z-index:-1;"
+            f"border-radius:.14em;background:#000c;box-shadow:0 0 0 .05em {th['accent']}66,0 0 34px {th['glow']}}}"
         )
     for i, c in enumerate(scene['captions']):
         a, z = c['from'] / FPS, c['to'] / FPS
@@ -459,8 +480,11 @@ def captions_template(sid, scene, seconds):
             rows.append(f'<div class="cap" id="{cid}" style="font-size:{size}px">{spans}</div>')
             js += (f'tl.set("#{cid}",{{visibility:"visible"}},{a:.4f});'
                    f'tl.from("#{cid} .w",{{autoAlpha:0,scale:.55,y:18,duration:.2,ease:"back.out(2.2)",'
-                   f'stagger:{min(.07, (z - a) * .4 / max(len(words), 1)):.3f}}},{a:.4f});'
-                   f'tl.set("#{cid}",{{visibility:"hidden"}},{z:.4f});')
+                   f'stagger:{min(.07, (z - a) * .4 / max(len(words), 1)):.3f}}},{a:.4f});')
+            if emph:
+                js += (f'tl.fromTo("#{cid} .em",{{scale:1}},{{scale:1.12,duration:.14,ease:"power2.out",'
+                       f'yoyo:true,repeat:1}},{a + .22:.4f});')
+            js += f'tl.set("#{cid}",{{visibility:"hidden"}},{z:.4f});'
     if scene.get('cta'):
         if preset == 'ref02':
             style += ("#S .cta{position:absolute;left:60px;right:60px;top:1760px;text-align:center;color:#ffffffd0;"
@@ -510,6 +534,21 @@ def pops_template(sid, scene, seconds):
                 "#S .lbl{display:inline-block;margin-top:18px;padding:11px 22px 13px;border-radius:999px;"
                 "background:#ffe26e;color:#22140f;font:800 30px/1 Inter,Arial,sans-serif;"
                 'text-transform:uppercase;letter-spacing:.04em;box-shadow:0 12px 26px #0006}')
+    # Premium finish: glossy top highlight, accent glow, spark burst and a stroke-draw icon.
+    look += ('#S .tile{overflow:visible}'
+             '#S .tile:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;'
+             'background:linear-gradient(180deg,#ffffff40,#fff0 46%)}'
+             f'#S .tile:after{{content:"";position:absolute;inset:-10px;border-radius:inherit;z-index:-1;'
+             f'background:{th["accent"]};filter:blur(26px);opacity:.42}}'
+             f'#S .spk{{position:absolute;left:50%;top:50%;width:14px;height:42px;margin:-21px -7px;border-radius:8px;'
+             f'background:{th["accent"]};opacity:0}}'
+             '#S .tile svg path,#S .tile svg line,#S .tile svg polyline,#S .tile svg circle,#S .tile svg rect,'
+             '#S .tile svg polygon,#S .tile svg ellipse{stroke-dasharray:80;stroke-dashoffset:0}')
+    if preset == 'ref01':
+        look += ('#S .tile{background:linear-gradient(150deg,#2a1d17,#0f0b09)}'
+                 '#S .lbl{background:linear-gradient(90deg,#ffe26e,#ffb938)}')
+    elif preset == 'ref03':
+        look += '#S .tile{background:linear-gradient(150deg,#232323,#050505)}'
     style = BASE + "#S .pop{visibility:hidden}" + look
     # A face left of centre leaves the lower-left and the right column free; stickers
     # alternate height so two in a row never stack into a column of boxes.
@@ -527,15 +566,23 @@ def pops_template(sid, scene, seconds):
         label = pop.get('label')
         lbl = ''
         if label:
-            px = size_line(label, 'inter-bold', 380, 33, 26, upper=True, tracking=.04)
+            px = size_line(label, 'inter-bold', 420, 42, 32, upper=True, tracking=.04)
             lbl = f'<div class="lbl" id="{pid}-l" style="font-size:{px}px">{esc(label)}</div>'
-        ring = '' if preset == 'ref01' else f'<i class="ring" id="{pid}-r"></i>'
+        ring = f'<i class="ring" id="{pid}-r"></i>'
         dot = '' if preset == 'ref01' else '<i class="dot"></i>'
+        sparks = ''.join(f'<i class="spk" id="{pid}-s{k}" style="transform:rotate({k * 60 + 30}deg)"></i>'
+                         for k in range(6))
         rows.append(
             f'<div class="pop" id="{pid}" style="{pos};top:{top}px;transform:rotate({rot}deg)">'
-            f'<div class="tile">{ring}<svg viewBox="0 0 24 24">{ICONS[pop["icon"]]}</svg>{dot}</div>{lbl}</div>')
+            f'<div class="tile">{sparks}{ring}<svg viewBox="0 0 24 24">{ICONS[pop["icon"]]}</svg>{dot}</div>{lbl}</div>')
         js += (f'tl.set("#{pid}",{{visibility:"visible"}},{a:.4f});'
-               f'tl.from("#{pid}",{{scale:.35,autoAlpha:0,rotation:{rot - 16},duration:.3,ease:"back.out(2.4)"}},{a:.4f});')
+               f'tl.from("#{pid}",{{scale:.35,autoAlpha:0,rotation:{rot - 16},duration:.3,ease:"back.out(2.4)"}},{a:.4f});'
+               f'tl.from("#{pid} svg *",{{strokeDashoffset:80,duration:.42,ease:"power2.out",stagger:.03}},{a + .06:.4f});')
+        for k in range(6):
+            ang = math.radians(k * 60 + 30 - 90)
+            js += (f'tl.fromTo("#{pid}-s{k}",{{x:0,y:0,opacity:1,scaleY:1}},'
+                   f'{{x:{math.cos(ang) * 150:.1f},y:{math.sin(ang) * 150:.1f},opacity:0,scaleY:.3,'
+                   f'duration:.42,ease:"power2.out"}},{a + .05:.4f});')
         if label:
             js += (f'tl.from("#{pid}-l",{{autoAlpha:0,y:16,duration:.22,ease:"power2.out"}},{a + .08:.4f});')
         if ring:

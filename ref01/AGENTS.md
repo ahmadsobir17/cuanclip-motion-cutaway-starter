@@ -7,6 +7,7 @@ Halaman ini pintu masuknya. Aturan rinci dipecah per topik supaya tidak menumpuk
 | Topik | Baca |
 |---|---|
 | Menulis plan, waktu, framing, `picture`/`type`, sinkron kata dengan suara | [PLAN-rules.md](PLAN-rules.md) |
+| Standar premium klip produksi (hook, elemen baru ≤3 detik, popup per kata, crop multi-speaker, SFX, QC) | [PREMIUM.md](PREMIUM.md) |
 | Teks di belakang pembicara (`mode: "under"`, `occlude`) | [MATTE.md](MATTE.md) |
 | Cue SFX dan katalognya | [SFX.md](SFX.md) |
 | Mengarahkan framing ke papan atau objek tanpa retiming | [BOARD-FOCUS.md](BOARD-FOCUS.md) |

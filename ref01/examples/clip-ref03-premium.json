@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "style": "ref03",
+ "cuts": [
+  {"in_frame": 0, "out_frame": 60, "crop_x": 0.45},
+  {"in_frame": 60, "out_frame": 120, "crop_x": 0.6}
+ ],
+ "captions": false,
+ "hook": {
+  "template": "stack",
+  "from": 3,
+  "to": 33,
+  "lines": ["Data itu", "laporan", "keuanganmu"],
+  "highlight": 2
+ },
+ "ref03": {
+  "captions": [
+   {"from": 33, "to": 58, "text": "baca datanya tiap hari", "emph": "hari"},
+   {"from": 60, "to": 88, "text": "lihat mana yang naik", "emph": "naik"},
+   {"from": 90, "to": 120, "text": "ulangi yang berhasil", "emph": "berhasil"}
+  ],
+  "inserts": [
+   {"from": 60, "to": 90, "kind": "stat", "value": "2x", "label": "cek tiap minggu"}
+  ],
+  "pops": [
+   {"icon": "chart-line", "label": "data", "from": 36, "to": 56, "anchor": "right"},
+   {"icon": "trending-up", "label": "naik", "from": 66, "to": 86, "anchor": "left"},
+   {"icon": "refresh-cw", "label": "ulangi", "from": 92, "to": 112, "anchor": "right"}
+  ]
+ },
+ "sfx": [
+  {"id": "interface-sounds/maximize_006", "frame": 3, "max_ms": 380, "gain_db": -18},
+  {"id": "interface-sounds/drop_002", "frame": 36, "max_ms": 190, "gain_db": -20},
+  {"id": "interface-sounds/minimize_007", "frame": 60, "max_ms": 186, "gain_db": -22},
+  {"id": "interface-sounds/drop_002", "frame": 66, "max_ms": 190, "gain_db": -20},
+  {"id": "interface-sounds/drop_002", "frame": 92, "max_ms": 190, "gain_db": -20}
+ ]
+}

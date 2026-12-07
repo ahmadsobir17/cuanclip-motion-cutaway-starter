@@ -8,6 +8,9 @@ Tiga style motion memakai kontrak plan yang sama bentuknya, tetapi aturan isinya
 | REF-02 | editorial serif + panel bukti | [STYLE-ref02.md](STYLE-ref02.md) | `examples/clip-ref02.json` |
 | REF-03 | caption tebal + kartu di atas pembicara | [STYLE-ref03.md](STYLE-ref03.md) | `examples/clip-ref03.json` |
 | semua | hook pembuka dan ikon popup | [LAYERS.md](LAYERS.md) | tersebar di ketiga contoh |
+| semua | **standar premium**: kepadatan, waktu per kata, crop multi-speaker, SFX | [PREMIUM.md](PREMIUM.md) | `examples/clip-ref03-premium.json` |
+
+Untuk klip produksi, penuhi [PREMIUM.md](PREMIUM.md). Contoh lain hanya kontrak minimal.
 
 Hook dan `pops` sengaja tidak diulang di tiap file style: aturannya satu, di [LAYERS.md](LAYERS.md).
 

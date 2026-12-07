@@ -1,6 +1,9 @@
 import json, subprocess as sp, sys, tempfile, unittest
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
+
+needs_numpy = unittest.skipUnless(find_spec('numpy'), 'requires numpy (ref01/requirements/openmotion.txt)')
 
 KIT=Path(__file__).resolve().parent
 
@@ -134,6 +137,7 @@ class Portable(unittest.TestCase):
         self.assertIn('tl.set("#beat-2-under",{opacity:1},0)',anim)
         self.assertIn('filter:"blur(0px)"',anim)
 
+    @needs_numpy
     def test_overlapping_under_words_paint_below_plain_type(self):
         import re
         import kit
@@ -154,6 +158,7 @@ class Portable(unittest.TestCase):
         for ident in ids:
             self.assertIn(f'tl.set("#{ident}"',markup)
 
+    @needs_numpy
     def test_icon_shares_its_keyword_or_word_start_on_nonzero_beat(self):
         import re
         import kit
@@ -176,6 +181,7 @@ class Portable(unittest.TestCase):
             self.assertEqual(fades,[(f'{4/30:.8f}',f'{(end-4)/30:.8f}')],ident)
             self.assertEqual(len(re.findall(rf'id="{ident}"',markup)),1)
 
+    @needs_numpy
     def test_two_under_blocks_in_one_beat_keep_distinct_icon_ids(self):
         import re
         import kit
@@ -209,6 +215,7 @@ class Portable(unittest.TestCase):
             with self.subTest(candidate=candidate), self.assertRaisesRegex(ValueError,'icon'):
                 validate_scene({'picture':beat,'type':[dict(block,words=[candidate])]},72)
 
+    @needs_numpy
     def test_under_type_emits_font_size_from_plan(self):
         import re
         import kit
@@ -224,6 +231,7 @@ class Portable(unittest.TestCase):
         self.assertIn(168,sizes)
         self.assertTrue(all(s<=168 for s in sizes),sizes)
 
+    @needs_numpy
     def test_matte_frame_packing_keeps_red_and_blue_apart(self):
         import numpy as np
         import kit
@@ -235,6 +243,7 @@ class Portable(unittest.TestCase):
         frame=np.frombuffer(subject_matte.pack_rgba(bgr,alpha),np.uint8).reshape(2,2,4)
         self.assertEqual(tuple(frame[0,0]), (30,20,10,255))
 
+    @needs_numpy
     def test_under_words_can_stack_and_slam(self):
         import kit
         import build_studio

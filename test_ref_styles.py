@@ -168,5 +168,54 @@ class MotionLayoutTest(unittest.TestCase):
                 self.assertLessEqual(check['overflow'], 0)
 
 
+class PremiumStandardTest(unittest.TestCase):
+    """Locks the premium look (PREMIUM.md) so a later edit cannot drop it silently."""
+    PLAN = KIT / 'examples/clip-ref03-premium.json'
+
+    def test_premium_example_passes_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            job = Path(d) / 'job'
+            run = lambda *a: subprocess.run([sys.executable, '-B', *map(str, a)], cwd=ROOT,
+                                            capture_output=True, text=True, timeout=30)
+            self.assertEqual(run(KIT / 'kit.py', 'intake', 'demo/ref01-source.mp4', job).returncode, 0)
+            r = run(KIT / 'kit.py', 'check', job, self.PLAN)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_premium_example_adds_something_new_every_three_seconds(self):
+        plan = json.loads(self.PLAN.read_text())
+        scene = plan['ref03']
+        starts = [plan['hook']['from']]
+        starts += [c['from'] for c in scene['captions']] + [i['from'] for i in scene['inserts']]
+        starts += [p['from'] for p in scene['pops']]
+        out = 0
+        for cut in plan['cuts']:
+            starts.append(out)
+            out += cut['out_frame'] - cut['in_frame']
+        points = sorted(set(starts)) + [out]
+        self.assertLessEqual(max(b - a for a, b in zip(points, points[1:])), 90)
+        self.assertLessEqual(plan['hook']['from'], 5)
+        self.assertEqual(len(plan['sfx']), len(scene['pops']) + len(plan['cuts']))
+
+    def test_engine_renders_premium_markup_for_every_style(self):
+        import motion_layers as ml
+        hook = ml.validate_hook({'template': 'stack', 'from': 3, 'to': 33,
+                                 'lines': ['Data itu', 'laporan'], 'highlight': 1}, 120)
+        pops = [{'icon': 'chart-line', 'label': 'data', 'from': 40, 'to': 60, 'anchor': 'right'}]
+        for preset in ('ref01', 'ref02', 'ref03'):
+            with self.subTest(preset=preset):
+                h = ml.hook_template('s', hook, preset)
+                for part in ('brk tl', 'brk br', 'class="sweep"', 'x:1560'):
+                    self.assertIn(part, h)
+                scene = {'preset': preset, 'pops': ml.validate_pops(pops, 120, [(3, 33)])}
+                p = ml.pops_template('s', scene, 4)
+                for part in ('class="ring"', 'class="spk"', 'strokeDashoffset', 'filter:blur(26px)'):
+                    self.assertIn(part, p)
+        caps = ml.validate_motion_scene('ref03', {'captions': [{'from': 0, 'to': 30, 'text': 'cek data', 'emph': 'data'}],
+                                                  'inserts': []}, 120)
+        c = ml.captions_template('s', caps, 4)
+        self.assertIn('.em:before', c)
+        self.assertIn('scale:1.12', c)
+
+
 if __name__ == '__main__':
     unittest.main()

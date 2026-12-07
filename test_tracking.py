@@ -2,7 +2,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from importlib.util import find_spec
 from unittest.mock import patch
+
+needs_cv2 = unittest.skipUnless(find_spec('cv2'), 'requires opencv-python-headless (requirements/lite.txt)')
 
 
 def _black_clip(source: Path, frames: int) -> None:
@@ -46,6 +49,7 @@ class CropFilterTest(unittest.TestCase):
 
 
 class FaceTrackingTest(unittest.TestCase):
+    @needs_cv2
     def test_real_detector_rejects_a_faceless_clip(self):
         from tracking import track
 
@@ -55,6 +59,7 @@ class FaceTrackingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no frontal face.*one clearly visible"):
                 track(source, 1280, 1280, 7, 720, 1280)
 
+    @needs_cv2
     def test_rejects_a_truncated_normalized_clip(self):
         from tracking import track
 
